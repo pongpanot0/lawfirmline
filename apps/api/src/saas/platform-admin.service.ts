@@ -5,7 +5,8 @@ import { PrismaService } from '../prisma/prisma.module';
 import type { AuthUser } from '@lawfirm/shared';
 import { platformAdminEmails } from '../common/guards/platform-admin.guard';
 import { FileStorageService } from '../common/services/file-storage.service';
-import { Prisma } from '../generated/prisma';
+import { StripeService } from './stripe.service';
+import { MailboxConnectionStatus, Prisma } from '../generated/prisma';
 import { DeletePlatformFirmDto, DeletePlatformUserDto, UpdatePlatformFirmDto } from './dto/platform-admin.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,7 +41,22 @@ type UserDeletionMode = 'DELETE' | 'ANONYMIZE';
 export class PlatformAdminService {
   private readonly logger = new Logger(PlatformAdminService.name);
 
-  constructor(private prisma: PrismaService, private storage: FileStorageService) {}
+  constructor(private prisma: PrismaService, private storage: FileStorageService, private stripe: StripeService) {}
+
+  /**
+   * Asks Stripe, not our status column: an operator can PATCH the local status to CANCELED
+   * while Stripe keeps billing. Anything we cannot confirm as ended counts as still billing.
+   */
+  private async stripeStillBilling(subscriptionId: string): Promise<boolean> {
+    try {
+      const sub = await this.stripe.client.subscriptions.retrieve(subscriptionId);
+      return sub.status !== 'canceled' && sub.status !== 'incomplete_expired';
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'resource_missing') return false;
+      this.logger.warn(`Could not check Stripe subscription ${subscriptionId}: ${error}`);
+      return true;
+    }
+  }
 
   async overview() {
     const since = new Date(Date.now() - 30 * DAY_MS);
@@ -191,7 +207,8 @@ export class PlatformAdminService {
     return firm;
   }
 
-  async firmDeletionPreview(firmId: string, db: Prisma.TransactionClient = this.prisma) {
+  /** `stripeBilling` lets deleteFirm ask Stripe before taking the row lock, not while holding it. */
+  async firmDeletionPreview(firmId: string, db: Prisma.TransactionClient = this.prisma, stripeBilling?: boolean) {
     const row = await db.firm.findUnique({
       where: { id: firmId },
       select: {
@@ -199,15 +216,14 @@ export class PlatformAdminService {
         name: true,
         slug: true,
         stripeSubscriptionId: true,
-        subscriptionStatus: true,
         _count: { select: { members: true, cases: true, clients: true, invoices: true, receipts: true } },
       },
     });
     if (!row) throw new NotFoundException('ไม่พบสำนักงาน');
 
-    const { stripeSubscriptionId, subscriptionStatus, _count: { receipts, ...counts }, ...firm } = row;
+    const { stripeSubscriptionId, _count: { receipts, ...counts }, ...firm } = row;
     const blockers: FirmDeletionBlocker[] = [];
-    if (stripeSubscriptionId && subscriptionStatus !== 'CANCELED' && subscriptionStatus !== 'EXPIRED') {
+    if (stripeSubscriptionId && (stripeBilling ?? await this.stripeStillBilling(stripeSubscriptionId))) {
       blockers.push({ code: 'STRIPE_SUBSCRIPTION' });
     }
     if (receipts > 0) blockers.push({ code: 'HAS_RECEIPTS', count: receipts });
@@ -217,10 +233,12 @@ export class PlatformAdminService {
   }
 
   async deleteFirm(admin: AuthUser, firmId: string, dto: DeletePlatformFirmDto) {
+    const billing = await this.prisma.firm.findUnique({ where: { id: firmId }, select: { stripeSubscriptionId: true } });
+    const stripeBilling = billing?.stripeSubscriptionId ? await this.stripeStillBilling(billing.stripeSubscriptionId) : false;
     const { firm, counts, objects } = await this.prisma.$transaction(async (tx) => {
       // Serialize with subscription updates and new foreign keys to this firm.
       await tx.$queryRaw`SELECT "id" FROM "Firm" WHERE "id" = ${firmId} FOR UPDATE`;
-      const { firm, counts, blockers } = await this.firmDeletionPreview(firmId, tx);
+      const { firm, counts, blockers } = await this.firmDeletionPreview(firmId, tx, stripeBilling);
       if (dto.confirmSlug !== firm.slug) throw new BadRequestException('พิมพ์ slug ไม่ตรง');
       if (blockers.length) throw new ConflictException({ message: 'ไม่สามารถลบสำนักงานได้', blockers });
 
@@ -308,6 +326,8 @@ export class PlatformAdminService {
           })),
         });
       }
+      // Invitation.email is plain text, not a User FK, so neither path would scrub it.
+      await tx.invitation.deleteMany({ where: { email: { equals: preview.user.email, mode: 'insensitive' } } });
       if (mode === 'DELETE') {
         hardDeleteAttempted = true;
         await tx.user.delete({ where: { id: userId } });
@@ -346,8 +366,30 @@ export class PlatformAdminService {
         lawyerLicenseExpiresAt: null,
         mfaEnabled: false,
         dailyDigestEnabled: false,
+        primaryMailboxConnectionId: null,
       },
     });
+    // Same wipe as an Outlook disconnect (tokens gone, row kept for the threads that point at it),
+    // plus the address, which is usually the person's own email. The Graph subscription expires on its own.
+    const mailboxes = await tx.mailboxConnection.findMany({
+      where: { OR: [{ userId }, { connectedByUserId: userId }] },
+      select: { id: true },
+    });
+    for (const { id } of mailboxes) {
+      await tx.mailboxConnection.update({
+        where: { id },
+        data: {
+          status: MailboxConnectionStatus.REVOKED, mailboxAddress: `deleted-${id}@deleted.invalid`,
+          accessTokenEnc: '', refreshTokenEnc: '', graphSubscriptionId: null, subscriptionExpiresAt: null,
+          deltaLink: null, sentDeltaLink: null, calendarDeltaLink: null, calendarDeltaStartedAt: null,
+        },
+      });
+    }
+    await tx.outlookCalendarItem.deleteMany({ where: { connectionId: { in: mailboxes.map(({ id }) => id) } } });
+    await tx.notification.deleteMany({ where: { userId } });
+    await tx.userNotificationPreference.deleteMany({ where: { userId } });
+    await tx.dailyDigestLog.deleteMany({ where: { userId } });
+    await tx.lawyerLicenseReminderLog.deleteMany({ where: { userId } });
     await tx.firmMember.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
     await tx.mfaCode.deleteMany({ where: { userId } });

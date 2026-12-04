@@ -16,7 +16,7 @@ describe('PlatformAdminService.updateFirm', () => {
     auditLog: { create: jest.fn((args) => args) },
     $transaction: jest.fn(async (ops: unknown[]) => ops),
   };
-  const service = new PlatformAdminService(prisma as any, { delete: jest.fn() } as any);
+  const service = new PlatformAdminService(prisma as any, { delete: jest.fn() } as any, {} as any);
   const admin = { email: 'owner@samnuan.com' } as any;
 
   beforeEach(() => jest.clearAllMocks());
@@ -52,7 +52,6 @@ describe('PlatformAdminService firm deletion', () => {
     id: 'firm-1',
     slug: 'example',
     name: 'Example Firm',
-    subscriptionStatus: 'EXPIRED',
     stripeSubscriptionId: null,
     _count: { members: 2, cases: 3, clients: 4, invoices: 5, receipts: 0 },
   };
@@ -65,13 +64,15 @@ describe('PlatformAdminService firm deletion', () => {
   };
   const prisma = { ...db, $transaction: jest.fn((run: (tx: typeof db) => unknown) => run(db)) };
   const storage = { delete: jest.fn() };
-  const service = new PlatformAdminService(prisma as any, storage as any);
+  const stripe = { client: { subscriptions: { retrieve: jest.fn() } } };
+  const service = new PlatformAdminService(prisma as any, storage as any, stripe as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
     db.firm.findUnique.mockResolvedValue(firm);
     db.document.count.mockResolvedValue(6);
     db.storedObject.findMany.mockResolvedValue([]);
+    stripe.client.subscriptions.retrieve.mockImplementation(async (id: string) => ({ status: id === 'sub_1' ? 'active' : 'canceled' }));
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -94,7 +95,6 @@ describe('PlatformAdminService firm deletion', () => {
     db.firm.findUnique.mockResolvedValue({
       ...firm,
       stripeSubscriptionId: 'sub_1',
-      subscriptionStatus: 'ACTIVE',
       _count: { ...firm._count, receipts: 2 },
     });
     await expect(service.firmDeletionPreview(firm.id)).resolves.toEqual({
@@ -106,7 +106,7 @@ describe('PlatformAdminService firm deletion', () => {
   });
 
   it('blocks deletion for an active Stripe subscription', async () => {
-    db.firm.findUnique.mockResolvedValue({ ...firm, stripeSubscriptionId: 'sub_1', subscriptionStatus: 'ACTIVE' });
+    db.firm.findUnique.mockResolvedValue({ ...firm, stripeSubscriptionId: 'sub_1' });
     await expect(service.deleteFirm(admin, firm.id, { confirmSlug: firm.slug })).rejects.toMatchObject({
       constructor: ConflictException,
       response: { blockers: [{ code: 'STRIPE_SUBSCRIPTION' }] },
@@ -115,11 +115,26 @@ describe('PlatformAdminService firm deletion', () => {
     expect(db.firm.delete).not.toHaveBeenCalled();
   });
 
+  it('asks Stripe instead of trusting a locally edited CANCELED status', async () => {
+    db.firm.findUnique.mockResolvedValue({ ...firm, stripeSubscriptionId: 'sub_1' });
+    await expect(service.deleteFirm(admin, firm.id, { confirmSlug: firm.slug })).rejects.toBeInstanceOf(ConflictException);
+    expect(stripe.client.subscriptions.retrieve).toHaveBeenCalledWith('sub_1');
+    expect(db.firm.delete).not.toHaveBeenCalled();
+  });
+
+  it('treats an unreachable Stripe as still billing, and a missing subscription as ended', async () => {
+    db.firm.findUnique.mockResolvedValue({ ...firm, stripeSubscriptionId: 'sub_x' });
+    stripe.client.subscriptions.retrieve.mockRejectedValueOnce(new Error('network'));
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await expect(service.firmDeletionPreview(firm.id)).resolves.toMatchObject({ blockers: [{ code: 'STRIPE_SUBSCRIPTION' }] });
+    stripe.client.subscriptions.retrieve.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'resource_missing' }));
+    await expect(service.firmDeletionPreview(firm.id)).resolves.toMatchObject({ blockers: [] });
+  });
+
   it('blocks deletion for receipts even when Stripe has been canceled', async () => {
     db.firm.findUnique.mockResolvedValue({
       ...firm,
-      stripeSubscriptionId: 'sub_1',
-      subscriptionStatus: 'CANCELED',
+      stripeSubscriptionId: 'sub_ended',
       _count: { ...firm._count, receipts: 2 },
     });
     await expect(service.deleteFirm(admin, firm.id, { confirmSlug: firm.slug })).rejects.toMatchObject({
@@ -178,13 +193,21 @@ describe('PlatformAdminService user deletion', () => {
     passwordResetToken: { deleteMany: jest.fn() },
     deviceToken: { deleteMany: jest.fn() },
     mcpConnection: { updateMany: jest.fn() },
+    invitation: { deleteMany: jest.fn() },
+    mailboxConnection: { findMany: jest.fn(), update: jest.fn() },
+    outlookCalendarItem: { deleteMany: jest.fn() },
+    notification: { deleteMany: jest.fn() },
+    userNotificationPreference: { deleteMany: jest.fn() },
+    dailyDigestLog: { deleteMany: jest.fn() },
+    lawyerLicenseReminderLog: { deleteMany: jest.fn() },
   };
   const prisma = { ...db, $transaction: jest.fn((run: (tx: typeof db) => unknown) => run(db)) };
-  const service = new PlatformAdminService(prisma as any, { delete: jest.fn() } as any);
+  const service = new PlatformAdminService(prisma as any, { delete: jest.fn() } as any, {} as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
     db.user.findUnique.mockResolvedValue(target);
+    db.mailboxConnection.findMany.mockResolvedValue([]);
     jest.replaceProperty(process, 'env', { ...process.env, PLATFORM_ADMIN_EMAILS: admin.email });
   });
 
@@ -276,10 +299,12 @@ describe('PlatformAdminService user deletion', () => {
     expect(db.auditLog.createMany.mock.invocationCallOrder[0]).toBeLessThan(db.user.delete.mock.invocationCallOrder[0]);
     expect(db.user.delete).toHaveBeenCalledWith({ where: { id: user.id } });
     expect(db.user.update).not.toHaveBeenCalled();
+    expect(db.invitation.deleteMany).toHaveBeenCalledWith({ where: { email: { equals: user.email, mode: 'insensitive' } } });
   });
 
   it('scrubs a user with work, removes memberships and sessions, and revokes MCP access', async () => {
     db.user.findUnique.mockResolvedValue({ ...target, _count: { caseComments: 1 } });
+    db.mailboxConnection.findMany.mockResolvedValue([{ id: 'mbx-1' }]);
 
     await expect(service.deleteUser(admin, user.id, { confirmEmail: user.email })).resolves.toEqual({ mode: 'ANONYMIZED' });
     expect(db.user.delete).not.toHaveBeenCalled();
@@ -300,14 +325,29 @@ describe('PlatformAdminService user deletion', () => {
         lawyerLicenseExpiresAt: null,
         mfaEnabled: false,
         dailyDigestEnabled: false,
+        primaryMailboxConnectionId: null,
       },
     });
-    for (const model of [db.firmMember, db.session, db.mfaCode, db.passwordResetToken, db.deviceToken]) {
+    for (const model of [
+      db.firmMember, db.session, db.mfaCode, db.passwordResetToken, db.deviceToken,
+      db.notification, db.userNotificationPreference, db.dailyDigestLog, db.lawyerLicenseReminderLog,
+    ]) {
       expect(model.deleteMany).toHaveBeenCalledWith({ where: { userId: user.id } });
     }
     expect(db.mcpConnection.updateMany).toHaveBeenCalledWith({
       where: { userId: user.id, revokedAt: null }, data: { revokedAt: expect.any(Date) },
     });
+    expect(db.mailboxConnection.findMany).toHaveBeenCalledWith({
+      where: { OR: [{ userId: user.id }, { connectedByUserId: user.id }] }, select: { id: true },
+    });
+    expect(db.mailboxConnection.update).toHaveBeenCalledWith({
+      where: { id: 'mbx-1' },
+      data: expect.objectContaining({
+        status: 'REVOKED', mailboxAddress: 'deleted-mbx-1@deleted.invalid', accessTokenEnc: '', refreshTokenEnc: '',
+      }),
+    });
+    expect(db.outlookCalendarItem.deleteMany).toHaveBeenCalledWith({ where: { connectionId: { in: ['mbx-1'] } } });
+    expect(db.invitation.deleteMany).toHaveBeenCalledWith({ where: { email: { equals: user.email, mode: 'insensitive' } } });
     expect(db.auditLog.createMany).toHaveBeenCalledWith({
       data: [{
         firmId: 'firm-1', action: 'PLATFORM_USER_DELETED', userId: null,
