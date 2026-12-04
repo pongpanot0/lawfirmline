@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsInt, IsOptional, Max, Min, ValidateIf } from 'class-validator';
+import { IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateIf } from 'class-validator';
 import { SubscriptionPlan, SubscriptionStatus } from '../../generated/prisma';
 
 export class UpdatePlatformFirmDto {
@@ -24,4 +24,16 @@ export class UpdatePlatformFirmDto {
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsDateString()
   currentPeriodEnd?: string | null;
+}
+
+export class DeletePlatformFirmDto {
+  @IsString()
+  @IsNotEmpty()
+  confirmSlug!: string;
+}
+
+export class DeletePlatformUserDto {
+  @IsString()
+  @IsNotEmpty()
+  confirmEmail!: string;
 }

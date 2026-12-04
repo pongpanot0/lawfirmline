@@ -1,19 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { api, ApiError, PlatformFirm, PlatformFirmMember, PlatformFirmUpdate, PlatformOverview } from '@/lib/api';
+import { api, ApiError, PlatformFirm, PlatformFirmMember, PlatformFirmUpdate, PlatformOverview, type PlatformFirmDeletionResult } from '@/lib/api';
 import { bangkokDateInputValue } from '@/lib/bangkok';
 import { formatDate } from '@/lib/utils';
 import { PageHeader } from '@/components/samnuan/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ActionWithHint } from '@/components/ui/ActionWithHint';
 import { DateField, SelectField, TextField } from '@/components/ui/form-fields';
 import { SideDrawer } from '@/components/ui/SideDrawer';
 import { LoadFailed } from '@/components/ui/LoadFailed';
 import { EmptyState, Skeleton } from '@/components/ui/misc';
 import { SuperadminFeedback } from '@/components/feedback-app/SuperadminFeedback';
+import { DeleteUserDialog } from '@/components/superadmin/DeleteUserDialog';
+import { DeleteFirmDialog } from '@/components/superadmin/DeleteFirmDialog';
 
 const STATUSES: PlatformFirm['subscriptionStatus'][] = ['TRIAL', 'ACTIVE', 'PAST_DUE', 'CANCELED', 'EXPIRED'];
 const PLANS = ['FREE', 'SOLO', 'TEAM', 'FIRM', 'PROFESSIONAL'] as const;
@@ -55,6 +59,8 @@ export default function SuperadminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState<PlatformFirm | null>(null);
+  const [firmDeletionNotice, setFirmDeletionNotice] = useState('');
+  const closeEditor = useCallback(() => setEditing(null), []);
 
   const load = () => {
     if (!token) return;
@@ -110,6 +116,8 @@ export default function SuperadminPage() {
       ) : (
         <>
           <PageHeader title="ทุกสำนักงาน" description="ดูและจัดการทุกสำนักงานที่ใช้โปรแกรม" />
+
+          <p role="status" className="mb-4 text-sm text-warning empty:mb-0">{firmDeletionNotice}</p>
 
           {stats && (
             <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
@@ -167,14 +175,20 @@ export default function SuperadminPage() {
             </div>
           )}
 
-          <SideDrawer open={!!editing} title={editing?.name ?? ''} onClose={() => setEditing(null)}>
+          <SideDrawer open={!!editing} title={editing?.name ?? ''} onClose={closeEditor}>
             {editing && token && (
               <FirmEditor
                 key={editing.id}
                 token={token}
                 firm={editing}
                 onSaved={() => {
-                  setEditing(null);
+                  closeEditor();
+                  load();
+                }}
+                onMembersChanged={load}
+                onDeleted={({ filesFailed }) => {
+                  setFirmDeletionNotice(filesFailed > 0 ? `ลบสำนักงานแล้ว แต่ลบไฟล์ไม่สำเร็จ ${filesFailed.toLocaleString('th-TH')} ไฟล์` : '');
+                  closeEditor();
                   load();
                 }}
               />
@@ -186,7 +200,13 @@ export default function SuperadminPage() {
   );
 }
 
-function FirmEditor({ token, firm, onSaved }: { token: string; firm: PlatformFirm; onSaved: () => void }) {
+function FirmEditor({ token, firm, onSaved, onMembersChanged, onDeleted }: {
+  token: string;
+  firm: PlatformFirm;
+  onSaved: () => void;
+  onMembersChanged: () => void;
+  onDeleted: (result: PlatformFirmDeletionResult) => void;
+}) {
   const [initial] = useState(() => ({
     subscriptionStatus: firm.subscriptionStatus,
     subscriptionPlan: firm.subscriptionPlan ?? '',
@@ -198,10 +218,25 @@ function FirmEditor({ token, firm, onSaved }: { token: string; firm: PlatformFir
   const [members, setMembers] = useState<PlatformFirmMember[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [deletingMember, setDeletingMember] = useState<PlatformFirmMember | null>(null);
+  const [deletingFirm, setDeletingFirm] = useState(false);
+  const [memberStatus, setMemberStatus] = useState('');
+  const [memberRequest, setMemberRequest] = useState(0);
+  const [memberLoadFailed, setMemberLoadFailed] = useState(false);
+  const membersHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    api.getPlatformFirmMembers(token, firm.id).then(setMembers).catch(() => setMembers([]));
-  }, [token, firm.id]);
+    let active = true;
+    api.getPlatformFirmMembers(token, firm.id)
+      .then((result) => { if (active) setMembers(result); })
+      .catch(() => { if (active) setMemberLoadFailed(true); });
+    return () => { active = false; };
+  }, [token, firm.id, memberRequest]);
+
+  const reloadMembers = () => {
+    setMemberLoadFailed(false);
+    setMemberRequest((request) => request + 1);
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -228,6 +263,7 @@ function FirmEditor({ token, firm, onSaved }: { token: string; firm: PlatformFir
   };
 
   return (
+    <>
     <div className="space-y-6">
       <form onSubmit={save} className="space-y-3">
         {firm.stripeManaged && (
@@ -251,29 +287,86 @@ function FirmEditor({ token, firm, onSaved }: { token: string; firm: PlatformFir
           onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
         />
         {saveError && <p className="text-sm text-destructive">{saveError}</p>}
-        <Button type="submit" disabled={saving}>{saving ? 'กำลังบันทึก…' : 'บันทึก'}</Button>
+        <Button type="submit" className="shrink-0 whitespace-nowrap" disabled={saving}>{saving ? 'กำลังบันทึก…' : 'บันทึก'}</Button>
       </form>
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold">สมาชิก</h3>
-        {members === null ? (
+        <h3 ref={membersHeading} tabIndex={-1} className="mb-2 rounded-sm text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">สมาชิก</h3>
+        {memberLoadFailed ? (
+          <LoadFailed message="โหลดรายชื่อสมาชิกไม่สำเร็จ" onRetry={reloadMembers} />
+        ) : members === null ? (
           <Skeleton className="h-16 w-full rounded-lg" />
         ) : members.length === 0 ? (
           <p className="text-sm text-muted-foreground">ไม่มีสมาชิก</p>
         ) : (
           <ul className="divide-y rounded-lg border">
             {members.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                <span className="min-w-0">
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2 text-sm max-[479px]:gap-x-1.5 max-[479px]:px-2.5">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   {m.firstName} {m.lastName}
-                  <span className="block truncate text-xs text-muted-foreground">{m.email}</span>
+                  <span className="block text-xs text-muted-foreground">{m.email}</span>
                 </span>
-                <Badge variant="outline">{m.role}</Badge>
+                <div className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 max-[479px]:gap-x-1.5">
+                  <Badge variant="outline" className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold leading-4">{m.role}</Badge>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="shrink-0 gap-1.5 whitespace-nowrap px-2 py-0 text-destructive hover:bg-destructive/[.08] max-[479px]:px-1.5"
+                    aria-label={`ลบผู้ใช้ ${m.firstName} ${m.lastName}`}
+                    onClick={() => setDeletingMember(m)}
+                  >
+                    <Trash2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    ลบผู้ใช้
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         )}
+        <p className="mt-2 text-xs text-muted-foreground">ลบผู้ใช้เมื่อสมัครผิดหรือเจ้าของบัญชีขอลบ</p>
+        <p role="status" className="mt-2 text-sm text-success empty:mt-0">{memberStatus}</p>
+      </section>
+
+      <section aria-labelledby="firm-danger-title" className="rounded-lg border border-destructive bg-destructive/[.035] p-4">
+        <h3 id="firm-danger-title" className="font-bold">ลบสำนักงาน</h3>
+        <p className="mt-1 text-sm">ลบสำนักงานนี้และข้อมูลทั้งหมดถาวร คดี ลูกค้า เอกสาร และงานจะหายไป กู้คืนไม่ได้</p>
+        <div className="mt-3">
+          <ActionWithHint
+            variant="destructive"
+            className="shrink-0 whitespace-nowrap"
+            hint="ต้องพิมพ์ slug เพื่อยืนยันก่อนลบ"
+            onClick={() => setDeletingFirm(true)}
+          >
+            ลบสำนักงาน…
+          </ActionWithHint>
+        </div>
       </section>
     </div>
+
+      {/* Outside space-y-6: its sibling margin would pin the modal to the top of the screen. */}
+      {deletingMember && (
+        <DeleteUserDialog
+          token={token}
+          member={deletingMember}
+          onClose={() => setDeletingMember(null)}
+          onDeleted={({ mode }) => {
+            setDeletingMember(null);
+            membersHeading.current?.focus({ preventScroll: true });
+            setMemberStatus(mode === 'DELETED' ? 'ลบบัญชีแล้ว' : 'ล้างข้อมูลส่วนตัวแล้ว');
+            setMembers((current) => current?.filter(({ id }) => id !== deletingMember.id) ?? null);
+            reloadMembers();
+            onMembersChanged();
+          }}
+        />
+      )}
+      {deletingFirm && (
+        <DeleteFirmDialog
+          token={token}
+          firm={firm}
+          onClose={() => setDeletingFirm(false)}
+          onDeleted={onDeleted}
+        />
+      )}
+    </>
   );
 }
