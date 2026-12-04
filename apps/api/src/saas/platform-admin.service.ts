@@ -1,14 +1,46 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.module';
 import type { AuthUser } from '@lawfirm/shared';
-import { UpdatePlatformFirmDto } from './dto/platform-admin.dto';
+import { platformAdminEmails } from '../common/guards/platform-admin.guard';
+import { FileStorageService } from '../common/services/file-storage.service';
+import { Prisma } from '../generated/prisma';
+import { DeletePlatformFirmDto, DeletePlatformUserDto, UpdatePlatformFirmDto } from './dto/platform-admin.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const ACCOUNT_ONLY_USER_RELATIONS = new Set([
+  'sessions',
+  'mfaCodes',
+  'passwordResetTokens',
+  'firmMembers',
+  'deviceTokens',
+  'mcpConnections',
+  'notifications',
+  'notificationPreferences',
+  'dailyDigestLogs',
+  'licenseReminderLogs',
+  'auditLogs',
+]);
+
+// New list relations must count as work until explicitly classified as account-only.
+const USER_WORK_RELATION_COUNTS: Prisma.UserCountOutputTypeSelect = Object.fromEntries(
+  Prisma.dmmf.datamodel.models.find((model) => model.name === 'User')!.fields
+    .filter((field) => field.kind === 'object' && field.isList && !ACCOUNT_ONLY_USER_RELATIONS.has(field.name))
+    .map((field) => [field.name, true]),
+);
+
+type FirmDeletionBlocker = { code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS'; count: number };
+type UserDeletionBlocker = { code: 'SELF' | 'PLATFORM_ADMIN' };
+type UserDeletionMode = 'DELETE' | 'ANONYMIZE';
 
 /** The operator's console across every firm; callers are gated by PlatformAdminGuard. */
 @Injectable()
 export class PlatformAdminService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(PlatformAdminService.name);
+
+  constructor(private prisma: PrismaService, private storage: FileStorageService) {}
 
   async overview() {
     const since = new Date(Date.now() - 30 * DAY_MS);
@@ -157,6 +189,171 @@ export class PlatformAdminService {
       }),
     ]);
     return firm;
+  }
+
+  async firmDeletionPreview(firmId: string, db: Prisma.TransactionClient = this.prisma) {
+    const row = await db.firm.findUnique({
+      where: { id: firmId },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        stripeSubscriptionId: true,
+        subscriptionStatus: true,
+        _count: { select: { members: true, cases: true, clients: true, invoices: true, receipts: true } },
+      },
+    });
+    if (!row) throw new NotFoundException('ไม่พบสำนักงาน');
+
+    const { stripeSubscriptionId, subscriptionStatus, _count: { receipts, ...counts }, ...firm } = row;
+    const blockers: FirmDeletionBlocker[] = [];
+    if (stripeSubscriptionId && subscriptionStatus !== 'CANCELED' && subscriptionStatus !== 'EXPIRED') {
+      blockers.push({ code: 'STRIPE_SUBSCRIPTION' });
+    }
+    if (receipts > 0) blockers.push({ code: 'HAS_RECEIPTS', count: receipts });
+
+    const documents = await db.document.count({ where: { case: { firmId } } });
+    return { firm, counts: { ...counts, documents }, blockers };
+  }
+
+  async deleteFirm(admin: AuthUser, firmId: string, dto: DeletePlatformFirmDto) {
+    const { firm, counts, objects } = await this.prisma.$transaction(async (tx) => {
+      // Serialize with subscription updates and new foreign keys to this firm.
+      await tx.$queryRaw`SELECT "id" FROM "Firm" WHERE "id" = ${firmId} FOR UPDATE`;
+      const { firm, counts, blockers } = await this.firmDeletionPreview(firmId, tx);
+      if (dto.confirmSlug !== firm.slug) throw new BadRequestException('พิมพ์ slug ไม่ตรง');
+      if (blockers.length) throw new ConflictException({ message: 'ไม่สามารถลบสำนักงานได้', blockers });
+
+      const objects = await tx.storedObject.findMany({ where: { firmId }, select: { key: true } });
+      await tx.firm.delete({ where: { id: firmId } });
+      return { firm, counts, objects };
+    });
+
+    let filesDeleted = 0;
+    let filesFailed = 0;
+    for (const { key } of objects) {
+      try {
+        await this.storage.delete(key);
+        filesDeleted++;
+      } catch {
+        filesFailed++;
+      }
+    }
+
+    this.logger.warn({ action: 'PLATFORM_FIRM_DELETED', by: admin.email, firm, counts, filesDeleted, filesFailed });
+    return { deleted: true as const, filesDeleted, filesFailed };
+  }
+
+  async userDeletionPreview(admin: AuthUser, userId: string, db: Prisma.TransactionClient = this.prisma) {
+    const row = await db.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        firmMembers: {
+          select: {
+            firmId: true,
+            role: true,
+            firm: {
+              select: {
+                name: true,
+                slug: true,
+                members: { where: { role: 'OWNER', userId: { not: userId } }, take: 1, select: { id: true } },
+              },
+            },
+          },
+        },
+        _count: { select: USER_WORK_RELATION_COUNTS },
+      },
+    });
+    if (!row) throw new NotFoundException('ไม่พบผู้ใช้');
+
+    const { firmMembers, _count, ...user } = row;
+    const workRecords = Object.values(_count).reduce((total, count) => total + count, 0);
+    const mode: UserDeletionMode = workRecords === 0 ? 'DELETE' : 'ANONYMIZE';
+    const memberships = firmMembers.map(({ firmId, firm, role }) => ({ firmId, firmName: firm.name, firmSlug: firm.slug, role }));
+    const ownerlessFirms = firmMembers
+      .filter(({ role, firm }) => role === 'OWNER' && firm.members.length === 0)
+      .map(({ firmId, firm }) => ({ firmId, firmName: firm.name }));
+    const blockers: UserDeletionBlocker[] = [];
+    if (userId === admin.id) blockers.push({ code: 'SELF' });
+    if (platformAdminEmails().has(user.email.toLowerCase())) blockers.push({ code: 'PLATFORM_ADMIN' });
+
+    return { user, memberships, mode, workRecords, ownerlessFirms, blockers };
+  }
+
+  async deleteUser(admin: AuthUser, userId: string, dto: DeletePlatformUserDto) {
+    let hardDeleteAttempted = false;
+    const remove = (forceAnonymize: boolean) => this.prisma.$transaction(async (tx) => {
+      // Wait for in-flight references and prevent new ones between counting and deleting.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+      const preview = await this.userDeletionPreview(admin, userId, tx);
+      if (dto.confirmEmail.trim().toLowerCase() !== preview.user.email.toLowerCase()) {
+        throw new BadRequestException('พิมพ์อีเมลไม่ตรง');
+      }
+      if (preview.blockers.length) {
+        throw new ForbiddenException({ message: 'ไม่สามารถลบผู้ใช้นี้ได้', blockers: preview.blockers });
+      }
+
+      const mode = forceAnonymize ? 'ANONYMIZE' : preview.mode;
+      if (preview.memberships.length) {
+        await tx.auditLog.createMany({
+          data: preview.memberships.map(({ firmId }) => ({
+            firmId,
+            action: 'PLATFORM_USER_DELETED',
+            userId: null,
+            metadata: { by: admin.email, mode, userId },
+          })),
+        });
+      }
+      if (mode === 'DELETE') {
+        hardDeleteAttempted = true;
+        await tx.user.delete({ where: { id: userId } });
+        return { mode: 'DELETED' as const };
+      }
+
+      await this.anonymizeUser(tx, userId);
+      return { mode: 'ANONYMIZED' as const };
+    });
+
+    try {
+      return await remove(false);
+    } catch (error) {
+      if (!hardDeleteAttempted || !(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2003') throw error;
+      // The failed transaction rolled back its audit rows. Record the fallback in a fresh one.
+      return remove(true);
+    }
+  }
+
+  private async anonymizeUser(tx: Prisma.TransactionClient, userId: string) {
+    const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        email: `deleted-${userId}@deleted.invalid`,
+        firstName: 'ผู้ใช้ที่ถูกลบ',
+        lastName: '',
+        passwordHash,
+        lineUserId: null,
+        lineLinkCode: null,
+        lineLinkCodeExpiresAt: null,
+        lineConnectedAt: null,
+        emailSignature: null,
+        lawyerLicenseNo: null,
+        lawyerLicenseType: null,
+        lawyerLicenseExpiresAt: null,
+        mfaEnabled: false,
+        dailyDigestEnabled: false,
+      },
+    });
+    await tx.firmMember.deleteMany({ where: { userId } });
+    await tx.session.deleteMany({ where: { userId } });
+    await tx.mfaCode.deleteMany({ where: { userId } });
+    await tx.passwordResetToken.deleteMany({ where: { userId } });
+    await tx.deviceToken.deleteMany({ where: { userId } });
+    await tx.mcpConnection.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
   private async findFirm(id: string) {

@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import type { AuthUser } from '@lawfirm/shared';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { SkipSubscription } from './decorators/saas.decorators';
 import { PlatformAdminService } from './platform-admin.service';
-import { UpdatePlatformFirmDto } from './dto/platform-admin.dto';
+import { DeletePlatformFirmDto, DeletePlatformUserDto, UpdatePlatformFirmDto } from './dto/platform-admin.dto';
 
 @Controller('platform')
 @UseGuards(JwtAuthGuard, PlatformAdminGuard)
@@ -36,5 +36,25 @@ export class PlatformAdminController {
   @Patch('firms/:id')
   updateFirm(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdatePlatformFirmDto) {
     return this.platform.updateFirm(user, id, dto);
+  }
+
+  @Get('firms/:id/deletion-preview')
+  firmDeletionPreview(@Param('id') id: string) {
+    return this.platform.firmDeletionPreview(id);
+  }
+
+  @Delete('firms/:id')
+  deleteFirm(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: DeletePlatformFirmDto) {
+    return this.platform.deleteFirm(user, id, dto);
+  }
+
+  @Get('users/:id/deletion-preview')
+  userDeletionPreview(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.platform.userDeletionPreview(user, id);
+  }
+
+  @Delete('users/:id')
+  deleteUser(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: DeletePlatformUserDto) {
+    return this.platform.deleteUser(user, id, dto);
   }
 }

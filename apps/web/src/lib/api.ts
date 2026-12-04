@@ -1094,6 +1094,24 @@ export interface PlatformFirmMember {
   createdAt: string;
 }
 
+export interface PlatformFirmDeletionPreview {
+  firm: Pick<PlatformFirm, 'id' | 'name' | 'slug'>;
+  counts: { members: number; cases: number; clients: number; documents: number; invoices: number };
+  blockers: Array<{ code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS'; count: number }>;
+}
+
+export interface PlatformUserDeletionPreview {
+  user: Pick<PlatformFirmMember, 'id' | 'email' | 'firstName' | 'lastName'>;
+  memberships: Array<{ firmId: string; firmName: string; firmSlug: string; role: string }>;
+  mode: 'DELETE' | 'ANONYMIZE';
+  workRecords: number;
+  ownerlessFirms: Array<{ firmId: string; firmName: string }>;
+  blockers: Array<{ code: 'SELF' | 'PLATFORM_ADMIN' }>;
+}
+
+export type PlatformFirmDeletionResult = { deleted: true; filesDeleted: number; filesFailed: number };
+export type PlatformUserDeletionResult = { mode: 'DELETED' | 'ANONYMIZED' };
+
 export type PlatformFirmUpdate = Partial<Pick<PlatformFirm, 'subscriptionStatus' | 'maxUsers' | 'trialEndAt' | 'currentPeriodEnd'>> & {
   subscriptionPlan?: Exclude<PlatformFirm['subscriptionPlan'], null>;
 };
@@ -2795,6 +2813,22 @@ export const api = {
 
   updatePlatformFirm: (token: string, firmId: string, data: PlatformFirmUpdate) =>
     request<unknown>(`/platform/firms/${firmId}`, { method: 'PATCH', token, body: JSON.stringify(data) }),
+
+  getPlatformFirmDeletionPreview: (token: string, firmId: string) =>
+    request<PlatformFirmDeletionPreview>(`/platform/firms/${firmId}/deletion-preview`, { token }),
+
+  deletePlatformFirm: (token: string, firmId: string, confirmSlug: string) =>
+    request<PlatformFirmDeletionResult>(`/platform/firms/${firmId}`, {
+      method: 'DELETE', token, silent: true, body: JSON.stringify({ confirmSlug }),
+    }),
+
+  getPlatformUserDeletionPreview: (token: string, userId: string) =>
+    request<PlatformUserDeletionPreview>(`/platform/users/${userId}/deletion-preview`, { token }),
+
+  deletePlatformUser: (token: string, userId: string, confirmEmail: string) =>
+    request<PlatformUserDeletionResult>(`/platform/users/${userId}`, {
+      method: 'DELETE', token, silent: true, body: JSON.stringify({ confirmEmail }),
+    }),
 
   getPublicHolidays: (token: string, year?: number) =>
     request<PublicHolidayItem[]>(`/public-holidays${year ? `?year=${year}` : ''}`, { token }),
