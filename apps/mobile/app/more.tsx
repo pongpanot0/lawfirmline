@@ -36,7 +36,7 @@ const ITEMS = [
     detail: 'ขาดอะไร รอจากใคร ติดตามวันไหน ' +
       'และได้รับแล้วหรือยัง' },
   { route: '/settings', Icon: Settings, title: 'ตั้งค่า',
-    detail: 'การแจ้งเตือน (แอป / LINE) และขนาดตัวอักษร' },
+    detail: 'การแจ้งเตือน ขนาดตัวอักษร ให้คะแนนและแชร์แอป' },
   { route: '/search', Icon: Search, title: 'ค้นหาไฟล์',
     detail: 'ค้นชื่อไฟล์ในทุกคดีที่เข้าถึงได้' },
   { route: '/email-search', Icon: Mail, title: 'ค้นหาอีเมล',
