@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { AppState, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Check } from 'lucide-react-native';
@@ -45,7 +45,34 @@ export default function SettingsScreen() {
         <ActionRow title="ลบบัญชีและข้อมูล" detail="ส่งคำขอและติดตามสถานะ · ยังไม่ลบทันที" destructive onPress={() => router.push('/delete-account' as never)} />
       </View>
     </FormSection>
+    <FormSection title="ช่วยบอกต่อ Samnuan">
+      <ActionRow title="ให้คะแนนแอป" detail={`เปิดหน้ารีวิวใน ${Platform.OS === 'ios' ? 'App Store' : 'Play Store'}`} onPress={rateApp} />
+      <View style={{ borderTopWidth: 1, borderTopColor: colors.divider }}>
+        <ActionRow title="แชร์แอปให้เพื่อน" detail="ส่งลิงก์ดาวน์โหลดทาง LINE อีเมล หรือแอปอื่น" onPress={shareApp} />
+      </View>
+    </FormSection>
   </FormPage>;
+}
+
+const IOS_APP_ID = '6824511746'; // eas.json submit.ascAppId
+const ANDROID_ID = 'com.samnuan.app';
+const STORE_URL = Platform.OS === 'ios'
+  ? `https://apps.apple.com/app/id${IOS_APP_ID}`
+  : `https://play.google.com/store/apps/details?id=${ANDROID_ID}`;
+
+// ponytail: opens the store review page; swap for expo-store-review's in-app sheet on the next native build.
+function rateApp() {
+  const native = Platform.OS === 'ios'
+    ? `itms-apps://apps.apple.com/app/id${IOS_APP_ID}?action=write-review`
+    : `market://details?id=${ANDROID_ID}`;
+  Linking.openURL(native).catch(() => Linking.openURL(STORE_URL).catch(() => undefined));
+}
+
+function shareApp() {
+  const message = `Samnuan แอปจัดการคดีและนัดศาลสำหรับสำนักงานกฎหมาย ลองใช้ได้ที่ ${STORE_URL}`;
+  // iOS shows `url` as a rich link and the message beside it; Android only reads `message`.
+  Share.share(Platform.OS === 'ios' ? { message: message.replace(` ${STORE_URL}`, ''), url: STORE_URL } : { message })
+    .catch(() => undefined);
 }
 
 /** One channel toggle: the label and switch share a 44pt target and the category is in the spoken name. */
