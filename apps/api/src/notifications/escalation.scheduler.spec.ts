@@ -31,6 +31,14 @@ describe('EscalationScheduler', () => {
 
   const byUser = () => Object.fromEntries(notifier.notifyAssigned.mock.calls.map(([p]) => [p.userIds[0], p]));
 
+  it('only sends standalone reminders through a verified office, even for a previous assignee', async () => {
+    const standalone = { ...task('a', 1), case: null, caseId: null };
+    prisma.task.findMany.mockResolvedValue([standalone, { ...standalone, id: 'b', firmId: 'firm-1' }]);
+    await scheduler.run();
+    expect(notifier.notifyAssigned).toHaveBeenCalledTimes(1);
+    expect(notifier.notifyAssigned).toHaveBeenCalledWith(expect.objectContaining({ firmId: 'firm-1', appPath: expect.stringContaining('b') }));
+  });
+
   it('sends each recipient one message per run, listing every task', async () => {
     prisma.task.findMany.mockResolvedValue([task('a', 29), task('b', 27), task('c', 1)]);
 

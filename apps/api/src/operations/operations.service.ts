@@ -1,3 +1,4 @@
+import { firmTaskScope } from '../common/firm-refs';
 import { settledAmount } from '../billing/settlement';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthUser, AssignmentType, CaseStatus, Role, TaskStatus } from '@lawfirm/shared';
@@ -90,13 +91,7 @@ export class OperationsService {
   async getTeamPerformance(user: AuthUser, days = 30) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const now = new Date();
-    const firmScope = {
-      OR: [
-        { case: { firmId: user.firmId } },
-        { intake: { firmId: user.firmId } },
-        { caseId: null, intakeId: null, createdBy: { firmMembers: { some: { firmId: user.firmId } } } },
-      ],
-    };
+    const firmScope = firmTaskScope(user.firmId);
     const [members, doneTasks, openTasks] = await Promise.all([
       this.getFirmMembers(user.firmId),
       this.prisma.task.findMany({

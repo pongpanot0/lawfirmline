@@ -22,6 +22,8 @@ export function AppShell({ user, onLogout, children }: AppShellProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pathname = usePathname();
+  const daily = pathname === '/my-day' || pathname === '/dashboard' || pathname.startsWith('/court-day/');
+  const [assistantTarget, setAssistantTarget] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -65,10 +67,11 @@ export function AppShell({ user, onLogout, children }: AppShellProps) {
           onLogout={onLogout}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          assistantRef={daily ? setAssistantTarget : undefined}
           onMenuClick={() => setMobileNavOpen(true)}
         />
         <main id="workspace-content" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-0 md:p-6 md:pb-0 lg:p-8 lg:pb-0 scrollbar-thin">
-          <div className="samnuan-page"><PageGuide pathname={pathname} />{children}</div>
+          <div className="samnuan-page">{!daily && <PageGuide pathname={pathname} />}{children}{daily && <PageGuide key={pathname} pathname={pathname} compact />}</div>
           {/* Room under the last row for the floating AI button. A spacer, not padding: padding would hold
               every sticky bottom bar 6rem above the screen edge with content showing beneath it. */}
           <div aria-hidden="true" className={feedbackVisible ? 'h-32 shrink-0' : 'h-24 shrink-0'} />
@@ -76,7 +79,7 @@ export function AppShell({ user, onLogout, children }: AppShellProps) {
         </main>
       </div>
       {pathname !== '/research' && pathname !== '/intake' && pathname !== '/intake/new' && (
-        <AIAssistantPanel caseId={activeCaseId} intakeId={activeIntakeId} />
+        <AIAssistantPanel triggerTarget={daily ? assistantTarget : null} caseId={activeCaseId} intakeId={activeIntakeId} />
       )}
       <JevDocumentReviewQueue />
       <PageTour pathname={pathname} />

@@ -1224,7 +1224,7 @@ export const dashboardCopy = {
       playbooks: 'Playbooks',
       gettingStarted: 'Getting started',
       groupFirm: 'Firm',
-      dashboard: 'Legal Operations',
+      dashboard: 'My Day',
       myDay: 'My Day',
       todos: 'Tasks',
       intake: 'Intake',

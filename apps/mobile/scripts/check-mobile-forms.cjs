@@ -19,9 +19,9 @@ async function upload(path, name, bytes) {
   form.append('file', new Blob([bytes], { type: 'text/plain' }), name);
   return request(path, 'owner', 'POST', form);
 }
-async function download(path, expected) {
-  const response = await fetch(base + path, { headers: { Authorization: `Bearer ${tokens.owner}` } });
-  assert.equal(response.status, 200);
+async function download(path, expected, role = 'owner') {
+  const response = await fetch(base + path, { headers: { Authorization: `Bearer ${tokens[role]}` } });
+  assert.equal(response.status, 200, `GET ${path} as ${role}: ${response.status}`);
   assert.equal(await response.text(), expected);
 }
 async function rejected(path, role, method, body, expected) {
@@ -42,18 +42,55 @@ async function main() {
     });
     const todoPath = `/todos/${todo.id}`;
     cleanup.push(todoPath);
-    await request(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.lawyer.id });
+    const handoffNote = 'Ready for senior review';
+    await rejected(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.senior.id }, 400);
+    await rejected(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.senior.id, note: 'ok' }, 400);
+    await rejected(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.assistant.id, note: handoffNote }, 400);
+    await rejected(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.lawyer.id, note: handoffNote }, 400);
+    assert.equal((await request(`/tasks/${todo.id}`)).status, 'TODO');
+    await request(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.senior.id, note: handoffNote });
     assert.equal((await request(`/tasks/${todo.id}`)).status, 'PENDING_REVIEW');
-    await request(`${todoPath}/reject`, 'lawyer', 'POST', { reason: 'Revise local fixture' });
-    assert.equal((await request(`/tasks/${todo.id}`)).assigneeId, fixture.users.assistant.id);
-    await request(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.lawyer.id });
-    await request(`${todoPath}/accept`, 'lawyer', 'POST', {});
-    assert.equal((await request(`/tasks/${todo.id}`)).status, 'DONE');
+    for (const role of ['owner', 'assistant']) {
+      await rejected(`${todoPath}/accept`, role, 'POST', {}, 403);
+      await rejected(`${todoPath}/reject`, role, 'POST', { reason: 'Not the designated reviewer' }, 403);
+    }
+    assert.equal((await request(`/tasks/${todo.id}`)).status, 'PENDING_REVIEW');
+    await request(`${todoPath}/reject`, 'senior', 'POST', { reason: 'Revise local fixture' });
+    const revised = await request(`/tasks/${todo.id}`);
+    assert.equal(revised.status, 'NEEDS_REVISION');
+    assert.equal(revised.assigneeId, fixture.users.assistant.id);
+    await rejected(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.owner.id, note: handoffNote }, 400);
+    await request(`${todoPath}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.senior.id, note: 'Revised for senior review' });
+    assert.equal((await request(`/tasks/${todo.id}`)).status, 'PENDING_REVIEW');
+    for (const role of ['owner', 'assistant']) await rejected(`${todoPath}/accept`, role, 'POST', {}, 403);
+    await request(`${todoPath}/accept`, 'senior', 'POST', {});
+    const todoDone = await request(`/tasks/${todo.id}`);
+    assert.equal(todoDone.status, 'DONE');
+    assert.equal(todoDone.assigneeId, fixture.users.assistant.id);
     const todoMarker = `mobile-todo-file-${Date.now()}`;
-    const todoFile = await upload(`/tasks/${todo.id}/attachments`, `${todoMarker}.txt`, 'Standalone fixture');
+    const todoBytes = 'Standalone fixture';
+    const todoFile = await upload(`/tasks/${todo.id}/attachments`, `${todoMarker}.txt`, todoBytes);
+    const todoDownload = `/tasks/${todo.id}/attachments/${todoFile.id}/download`;
     const todoFound = await request(`/documents/files?q=${todoMarker}`);
     assert.ok(todoFound.items.some(item => item.id === todoFile.id && item.task.id === todo.id && item.case === null));
-    assert.ok(!(await request(`/documents/files?q=${todoMarker}`, 'assistant')).items.some(item => item.id === todoFile.id));
+    for (const role of ['assistant', 'senior']) {
+      assert.ok((await request(`/documents/files?q=${todoMarker}`, role)).items.some(item => item.id === todoFile.id && item.task.id === todo.id));
+      await download(todoDownload, todoBytes, role);
+    }
+    assert.ok(!(await request(`/documents/files?q=${todoMarker}`, 'lawyer')).items.some(item => item.id === todoFile.id));
+    await rejected(todoDownload, 'lawyer', 'GET', undefined, 403);
+    // An observer can read the same file they see on the task, without becoming its reviewer.
+    const observed = await request('/todos', 'owner', 'POST', {
+      title: 'Observed standalone task', assigneeId: fixture.users.assistant.id,
+      observerIds: [fixture.users.lawyer.id], requiresReview: true, reviewerId: fixture.users.senior.id,
+    });
+    cleanup.push(`/todos/${observed.id}`);
+    const observedFile = await upload(`/tasks/${observed.id}/attachments`, `${todoMarker}-observed.txt`, todoBytes);
+    const observerFiles = (await request(`/documents/files?q=${todoMarker}`, 'lawyer')).items;
+    assert.deepEqual(observerFiles.map(row => row.id), [observedFile.id]);
+    await download(`/tasks/${observed.id}/attachments/${observedFile.id}/download`, todoBytes, 'lawyer');
+    await request(`/todos/${observed.id}/handoff`, 'assistant', 'PATCH', { reviewerId: fixture.users.senior.id, note: handoffNote });
+    await rejected(`/todos/${observed.id}/accept`, 'lawyer', 'POST', {}, 403);
     const court = (await request('/courts'))[0];
     assert.ok(court?.name, 'Court dropdown requires a real catalog');
     const legalCase = await request('/cases', 'owner', 'POST', {
@@ -114,11 +151,11 @@ async function main() {
     const taskDetail = await request(`/tasks/${task.id}`);
     assert.ok(taskDetail.attachments.some(item => item.id === attachment.id));
     assert.ok(taskDetail.comments.some(item => item.body === 'Ready for review'));
-    await request(`${taskPath}/handoff`, 'assistant', 'PATCH', {});
+    await request(`${taskPath}/handoff`, 'assistant', 'PATCH', { note: 'Ready for lead lawyer review' });
     assert.equal((await request(`/tasks/${task.id}`)).status, 'PENDING_REVIEW');
     await request(`${taskPath}/reject`, 'lawyer', 'POST', { reason: 'Add evidence' });
     assert.equal((await request(`/tasks/${task.id}`)).status, 'NEEDS_REVISION');
-    await request(`${taskPath}/handoff`, 'assistant', 'PATCH', {});
+    await request(`${taskPath}/handoff`, 'assistant', 'PATCH', { note: 'Evidence added for review' });
     await request(`${taskPath}/accept`, 'lawyer', 'POST', {});
     assert.equal((await request(`/tasks/${task.id}`)).status, 'DONE');
     const event = await request('/calendar/events', 'owner', 'POST', {
@@ -150,7 +187,7 @@ async function main() {
     const reopened = await request(`${casePath}/reopen`, 'lawyer', 'POST', {});
     assert.equal(reopened.status, 'IN_PROGRESS'); assert.equal(reopened.closedAt, null);
     assert.equal((await request(`${casePath}/outstanding`)).total, outstanding.total);
-    console.log('PASS: cases/team/files, filename-only case + task + standalone search, permission isolation, pagination beyond 100, task review, appointments, close/outstanding/archive/reopen');
+    console.log('PASS: cases/team/files, filename-only case + task + standalone search, permission isolation, pagination beyond 100, designated standalone reviewer + case lead review, appointments, close/outstanding/archive/reopen');
   } finally {
     for (const path of cleanup.reverse()) await request(path, 'owner', 'DELETE');
   }

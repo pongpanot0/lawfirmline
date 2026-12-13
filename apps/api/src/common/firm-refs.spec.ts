@@ -1,5 +1,5 @@
 import { FirmRole } from '@lawfirm/shared';
-import { assertFirmRefs } from './firm-refs';
+import { assertFirmRefs, firmTaskScope } from './firm-refs';
 
 describe('assertFirmRefs', () => {
   const inFirm = new Set(['c1', 'k1', 't1', 'u1']);
@@ -80,6 +80,15 @@ describe('assertFirmRefs', () => {
 
 
 describe('task firm references', () => {
+  it('never derives an old personal task’s office from the current staff roster', () => {
+    expect(firmTaskScope('f1')).toEqual({ OR: [
+      { firmId: 'f1', OR: [{ caseId: null }, { case: { firmId: 'f1', deletedAt: null } }] },
+      { firmId: null, case: { firmId: 'f1', deletedAt: null } },
+      { firmId: null, caseId: null, intake: { firmId: 'f1' } },
+    ] });
+  });
+
+
   it('scopes and deduplicates task ids, retaining legacy tenant checks', async () => {
     const count = jest.fn().mockResolvedValue(1);
     await assertFirmRefs({ task: { count } } as any, 'f1', { taskIds: ['t1', 't1', null] });

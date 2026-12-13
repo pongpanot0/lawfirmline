@@ -1,3 +1,4 @@
+import { firmTaskScope } from '../common/firm-refs';
 import { Test } from '@nestjs/testing';
 import { mockTaskHistoryTransaction } from '../../test/task-history-prisma';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
@@ -59,11 +60,7 @@ describe('TasksService detail support', () => {
       expect(mockPrisma.task.findFirst.mock.calls[0][0].where).toMatchObject({
         id: 't1',
         caseId: null,
-        OR: [
-          { firmId: 'f1' },
-          { firmId: null, assignee: { firmMembers: { some: { firmId: 'f1' } } } },
-          { firmId: null, createdBy: { firmMembers: { some: { firmId: 'f1' } } } },
-        ],
+        ...firmTaskScope('f1'),
       });
     });
     it('forbids a standalone task for a stranger in the same firm', async () => {
@@ -110,23 +107,15 @@ describe('TasksService detail support', () => {
       await service.findMine(lawyer, view);
       const query = mockPrisma.task.findMany.mock.calls[0][0];
       expect(query.where).toMatchObject({ AND: [
-        { OR: [
-          { case: { firmId: 'f1', deletedAt: null } },
-          { caseId: null, OR: [
-            { firmId: 'f1' },
-            { firmId: null, assignee: { firmMembers: { some: { firmId: 'f1' } } } },
-            { firmId: null, createdBy: { firmMembers: { some: { firmId: 'f1' } } } },
-          ] },
-        ] },
         { accessible: true },
         view === 'created' ? { createdById: 'u1' } : view === 'mine' ? { OR: [
           { assigneeId: 'u1' },
           { status: { in: ['PENDING_REVIEW', 'DONE'] }, assignmentLogs: { some: { action: 'HANDED_OFF', fromUserId: 'u1' } } },
         ] }
           : { status: 'PENDING_REVIEW', AND: [
-            { OR: [{ firmId: 'f1' }, { case: { firmId: 'f1' } }, { firmId: null, caseId: null, createdBy: { firmMembers: { some: { firmId: 'f1' } } } }] },
+            firmTaskScope('f1'),
             { OR: [{ assigneeId: null }, { assigneeId: { not: 'u1' } }] },
-            { OR: [{ reviewerId: 'u1' }, { reviewerId: null, case: { leadLawyerId: 'u1', deletedAt: null } }] },
+            { OR: [{ reviewerId: 'u1', OR: [{ caseId: null }, { case: { deletedAt: null } }] }, { reviewerId: null, case: { leadLawyerId: 'u1', deletedAt: null } }] },
           ] },
       ] });
       // Delegated/unassigned created tasks must not be narrowed to the current assignee.
@@ -137,14 +126,16 @@ describe('TasksService detail support', () => {
     });
     it('gives the owner of another firm no review fallback: only named reviewer or case lead, in their firm', async () => {
       mockPrisma.task.findMany.mockResolvedValue([]);
+      const access = new CaseAccessService({} as any).getTaskAccessFilterForUser(ownerOfOtherFirm);
+      mockCaseAccess.getTaskAccessFilterForUser.mockReturnValueOnce(access);
       await service.findMine(ownerOfOtherFirm, 'review');
       const where = mockPrisma.task.findMany.mock.calls[0][0].where;
-      expect(where.AND[2]).toEqual({ status: 'PENDING_REVIEW', AND: [
-        { OR: [{ firmId: 'f2' }, { case: { firmId: 'f2' } }, { firmId: null, caseId: null, createdBy: { firmMembers: { some: { firmId: 'f2' } } } }] },
+      expect(where.AND[1]).toEqual({ status: 'PENDING_REVIEW', AND: [
+        firmTaskScope('f2'),
         { OR: [{ assigneeId: null }, { assigneeId: { not: 'u9' } }] },
         { OR: [{ reviewerId: 'u9', OR: [{ caseId: null }, { case: { deletedAt: null } }] }, { reviewerId: null, case: { leadLawyerId: 'u9', deletedAt: null } }] },
       ] });
-      expect(where.AND[0].OR[0]).toEqual({ case: { firmId: 'f2', deletedAt: null } });
+      expect(where.AND[0]).toEqual(firmTaskScope('f2'));
     });
     it('rejects unknown views before querying', async () => {
       await expect(service.findMine(lawyer, 'someone-else')).rejects.toThrow(BadRequestException);

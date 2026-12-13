@@ -1,3 +1,4 @@
+import { firmTaskScope } from '../common/firm-refs';
 import { Injectable } from '@nestjs/common';
 import { AuthUser, hasFirmCapability } from '@lawfirm/shared';
 import { Prisma, TaskStatus } from '../generated/prisma';
@@ -45,6 +46,7 @@ export class DashboardService {
   private async getActiveTasks(user: AuthUser, caseFilter: Prisma.CaseWhereInput) {
     const rows = await this.prisma.task.findMany({
       where: {
+        AND: [firmTaskScope(user.firmId)],
         assigneeId: user.id,
         status: { in: DashboardService.ACTIVE_TASK_STATUSES as TaskStatus[] },
         OR: [{ caseId: null }, { case: caseFilter }],
@@ -237,12 +239,10 @@ export class DashboardService {
     });
     const lawyerIds = lawyers.map((l) => l.id);
 
-    // A standalone todo has no case; scope it by the assignee being staff of
-    // this firm (the same tenancy rule TasksService.standaloneFirmScope uses).
     const taskScope: Prisma.TaskWhereInput = {
       assigneeId: { in: lawyerIds },
       status: { not: 'DONE' },
-      OR: [{ caseId: null }, { case: { firmId: user.firmId, deletedAt: null } }],
+      ...firmTaskScope(user.firmId),
     };
 
     const [openTasks, overdueTasks, openCases, weekHearings] = await Promise.all([

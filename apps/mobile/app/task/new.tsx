@@ -92,6 +92,13 @@ export default function TaskFormScreen() {
   const canReview = !!task.data && !!user && canReviewTask(task.data, user, task.data.case?.leadLawyerId ?? legalCase.data?.leadLawyer?.id);
   const reviewers = (members.data ?? []).filter(person => isEligibleReviewer({ role: person.firmRole, userId: person.id,
     caseLeadId: legalCase.data?.leadLawyer?.id, assigneeId: assigneeId || user?.id }));
+  // A saved reviewer takes precedence over a selection restored from a local draft.
+  const fixedReviewerId = task.data?.reviewerId;
+  const handoffReviewerId = fixedReviewerId ?? reviewerId;
+  const caseReviewerId = fixedReviewerId ?? task.data?.case?.leadLawyerId ?? legalCase.data?.leadLawyer?.id;
+  const handoffReviewerValid = !!handoffReviewerId && handoffReviewerId !== user?.id &&
+    reviewers.some(person => person.id === handoffReviewerId);
+  const handoffNoteValid = handoffNote.trim().length >= TASK_HANDOFF_NOTE_MIN;
   useEffect(() => {
     const lead = legalCase.data?.leadLawyer?.id;
     if (!id && !reviewerId && lead && (requiresReview || routineChoice) && reviewers.some(p => p.id === lead)) setReviewerId(lead);
@@ -114,7 +121,7 @@ export default function TaskFormScreen() {
   }, [task.data]);
   const draftValue = { files, title, description, assigneeId, dueDate, hasDue, selectedCase, requiresReview, recurrenceDays, routineChoice, reviewerId, priority, observerIds, requiresAttachment, handoffNote, status, savedId, requestSnapshot: requestSnapshot.current, reason, comment, showDetails };
   const draftRoute = id ? `/task/new?id=${id}&edit=1` : `/task/new?${new URLSearchParams({ ...(requestedCaseId ? { caseId: requestedCaseId } : {}), ...(requestedAssignee ? { assigneeId: requestedAssignee } : {}) })}`;
-  const dirty = id ? !!(files.length || reason.trim() || comment.trim() || (task.data && (title !== task.data.title || description !== (task.data.description ?? '') || (Number(recurrenceDays) || null) !== (task.data.recurrenceDays ?? null) || assigneeId !== (task.data.assigneeId ?? '') || status !== task.data.status || hasDue !== !!task.data.dueDate || (hasDue && task.data.dueDate && dueDate !== bangkokDay(task.data.dueDate)))))
+  const dirty = id ? !!(files.length || reason.trim() || comment.trim() || handoffNote.trim() || (task.data && (title !== task.data.title || description !== (task.data.description ?? '') || (Number(recurrenceDays) || null) !== (task.data.recurrenceDays ?? null) || assigneeId !== (task.data.assigneeId ?? '') || status !== task.data.status || hasDue !== !!task.data.dueDate || (hasDue && task.data.dueDate && dueDate !== bangkokDay(task.data.dueDate)))))
     : !!(title.trim() || description.trim() || recurrenceDays || files.length || savedId || requestSnapshot.current);
   const draft = useTaskDraft(user && (!id || (!!task.data && editing)) ? `${taskDraftScope(user)}form:${id ?? `new:${requestedCaseId ?? ''}:${requestedAssignee ?? ''}`}` : null, draftValue, value => {
     setFiles(value.files);
@@ -205,6 +212,7 @@ export default function TaskFormScreen() {
       const updated = await api<TaskItem>(caseId ? `/cases/${caseId}/tasks/${id}/${action}` : `/todos/${id}/${action}`,
         { method: action === 'handoff' ? 'PATCH' : 'POST', body });
       setStatus(updated.status); setAssigneeId(updated.assigneeId ?? '');
+      if (action === 'handoff') setHandoffNote('');
       for (const key of [['task', id], ['todos'], ['my-day'], ['case-tasks', caseId], ['daily-workboard'], ['actions']]) await client.invalidateQueries({ queryKey: key });
       if (!caseId || action !== 'handoff') {
         router.replace({ pathname: '/(tabs)/tasks', params: { view: action === 'handoff' ? 'mine' : 'review' } });
@@ -370,13 +378,13 @@ export default function TaskFormScreen() {
     {id ? saveBlock : null}
     {id && !!task.data && task.data.assigneeId === user?.id &&
       (caseId ? ['TODO', 'IN_PROGRESS', 'NEEDS_REVISION', 'DONE'] : ['TODO', 'IN_PROGRESS', 'NEEDS_REVISION']).includes(task.data.status) &&
-      (!caseId || legalCase.data?.leadLawyer?.id !== user?.id) && <>
+      (!caseId || (!!caseReviewerId && caseReviewerId !== user?.id)) && <>
       <SectionLabel>ส่งให้ตรวจงาน</SectionLabel>
-      {!caseId && <Dropdown label="เลือกผู้ตรวจงาน" fieldLabel="ผู้ตรวจงาน" required value={reviewerId} onChange={setReviewerId} disabled={busy}
-        options={reviewers.map(person => ({ value: person.id, label: `${person.firstName} ${person.lastName}` }))} />}
+      {!caseId && <Dropdown label="เลือกผู้ตรวจงาน" fieldLabel="ผู้ตรวจงาน" required value={handoffReviewerId} onChange={setReviewerId}
+        disabled={busy || !!fixedReviewerId} options={reviewers.map(person => ({ value: person.id, label: `${person.firstName} ${person.lastName}` }))} />}
       <TextArea label="หมายเหตุถึงผู้ตรวจ" required hint={`อย่างน้อย ${TASK_HANDOFF_NOTE_MIN} ตัวอักษร`} value={handoffNote} onChange={setHandoffNote} disabled={busy} />
-      <Button title="ส่งตรวจงาน" variant="secondary" disabled={busy || (!caseId && !reviewerId) || handoffNote.trim().length < TASK_HANDOFF_NOTE_MIN}
-        onPress={() => handoff('handoff', caseId ? { note: handoffNote.trim() } : { reviewerId, note: handoffNote.trim() })} />
+      <Button title="ส่งตรวจงาน" variant="secondary" disabled={busy || (!caseId && !handoffReviewerValid) || !handoffNoteValid}
+        onPress={() => handoff('handoff', caseId ? { note: handoffNote.trim() } : { reviewerId: handoffReviewerId, note: handoffNote.trim() })} />
     </>}
     {task.data?.status === 'PENDING_REVIEW' && canReview && <>
       <Card style={{ gap: spacing.xs, marginTop: spacing.md }}>

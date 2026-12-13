@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-13",
+    "macrostructure": "Workbench",
+    "theme": "Editorial Juris",
+    "enrichment": "none",
+    "brief": "Office daily agenda, hearing workspace and direct entry to hearing outcomes",
+    "designSystem": "design.md",
+    "scope": "app"
+  },
+  {
     "date": "2026-10-11",
     "macrostructure": "Workbench",
     "theme": "Editorial Juris",

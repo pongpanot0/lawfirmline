@@ -4,7 +4,7 @@ import { Text, TextInput } from '@/components/AppText';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { replaceEqualDeep, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ExternalLink } from 'lucide-react-native';
 import { EXPENSE_CATEGORIES } from '@lawfirm/shared';
 import { useAuth } from '@/api/auth';
@@ -15,6 +15,7 @@ import type { CourtDayResponse, CourtDayState } from '@/api/types';
 import { openCaseDocument } from '@/api/files';
 import { Button, Card, EmptyState, ErrorState, InlineError, LoadingState, SectionLabel, Tag } from '@/components/ui';
 import { CheckRow, FieldLabel, MissingSummary, SwitchRow } from '@/components/Form';
+import { Disclosure } from '@/components/Disclosure';
 import { DateField, SelectField, TextArea, TextField, fieldFrame } from '@/components/Input';
 import { bangkokDay, formatMoney, formatMoneyInput, thDateLong, thTime } from '@/format';
 import { expenseError } from '@/workflow';
@@ -23,7 +24,7 @@ import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  title: { ...typeScale.display, color: colors.ink },
+  title: { ...typeScale.title, color: colors.ink },
   meta: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   when: { color: colors.accentInk, fontSize: 15, lineHeight: 22, fontWeight: '600' },
   /** Sunken track; the current phase is a raised pill. */
@@ -43,11 +44,15 @@ const styles = StyleSheet.create({
   reviewTitle: { ...typeScale.section, color: colors.ink },
   reviewLine: { color: colors.text, fontSize: 15, lineHeight: 22, paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: colors.divider },
   status: { color: colors.muted, fontSize: 14, lineHeight: 22 },
+  saveState: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
 });
 
 type Draft = { version: number; eventUpdatedAt: string; state: CourtDayState };
 type Document = { id: string; filename: string; version: number };
-const PHASES = ['ก่อนไป', 'ที่ศาล', 'เติมที่สำนักงาน'] as const;
+const PHASES = ['แฟ้มและทีม', 'จดผลนัด', 'ตรวจและยืนยัน'] as const;
+const LOCAL_SAVING = 'กำลังเก็บร่างในเครื่อง…';
+const LOCAL_SAVED = 'เก็บร่างในเครื่องแล้ว';
+const LOCAL_FAILED = 'เก็บร่างในเครื่องไม่สำเร็จ กรุณาบันทึกอีกครั้ง';
 const PREP = [
   { id: '00000000-0000-4000-8000-000000000001', title: 'ตรวจเอกสารที่ต้องใช้', done: false },
   { id: '00000000-0000-4000-8000-000000000002', title: 'ยืนยันทีมที่ไปด้วย', done: false },
@@ -59,7 +64,7 @@ const FIELD_NAME = {
 } as const;
 
 export default function CourtDayScreen() {
-  const { eventId } = useLocalSearchParams<{ eventId: string }>();
+  const { eventId, phase: phaseParam } = useLocalSearchParams<{ eventId: string; phase?: string }>();
   const { user } = useAuth();
   const router = useRouter();
   const keyboardHeight = useKeyboardHeight();
@@ -69,6 +74,7 @@ export default function CourtDayScreen() {
   const complete = useCompleteCourtDay(eventId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [phase, setPhase] = useState(0);
+  const [phaseReady, setPhaseReady] = useState(false);
   const [localStatus, setLocalStatus] = useState('');
   const [readError, setReadError] = useState('');
   const [readAttempt, setReadAttempt] = useState(0);
@@ -78,12 +84,18 @@ export default function CourtDayScreen() {
   const [timeError, setTimeError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [timeFocused, setTimeFocused] = useState(false);
-  const key =user ? `${draftScope(user)}court:${eventId}` : '';
+  const key = user ? `${draftScope(user)}court:${eventId}` : '';
   const documents = useQuery({
     queryKey: ['case-documents', court.data?.event.caseId],
     queryFn: () => api<Document[]>(`/cases/${court.data!.event.caseId}/documents`),
-    enabled: !!court.data && phase === 0,
+    enabled: !!court.data && phaseReady && phase === 0,
   });
+  // Open the outcome from Home, read-only if another device already confirmed it.
+  useEffect(() => {
+    if (phaseReady || !court.data) return;
+    if (phaseParam === 'outcome' && Date.parse(court.data.event.startAt) <= Date.now()) setPhase(1);
+    setPhaseReady(true);
+  }, [court.data, phaseReady, phaseParam]);
   useEffect(() => {
     if (!court.data || draft || !key) return;
     let active = true;
@@ -101,9 +113,9 @@ export default function CourtDayScreen() {
   useEffect(() => {
     if (!draft || !key || court.data?.workspace.completedAt) return;
     let active = true;
-    setLocalStatus('กำลังเก็บร่างในเครื่อง…');
-    saveDraft(key, draft).then(() => { if (active) setLocalStatus('เก็บร่างในเครื่องแล้ว · ยังไม่ยืนยันผล'); })
-      .catch(() => { if (active) setLocalStatus('เก็บร่างในเครื่องไม่สำเร็จ กรุณาบันทึกอีกครั้ง'); });
+    setLocalStatus(LOCAL_SAVING);
+    saveDraft(key, draft).then(() => { if (active) setLocalStatus(LOCAL_SAVED); })
+      .catch(() => { if (active) setLocalStatus(LOCAL_FAILED); });
     return () => { active = false; };
   }, [draft, key, court.data?.workspace.completedAt]);
   const back = <Pressable accessibilityRole="button" accessibilityLabel="กลับ" onPress={() => router.back()}
@@ -118,7 +130,7 @@ export default function CourtDayScreen() {
     {back}
     <ErrorState message={readError} onRetry={() => setReadAttempt(readAttempt + 1)} />
   </SafeAreaView>;
-  if (!draft) return <View style={styles.screen}><LoadingState label="กำลังเปิดร่าง…" /></View>;
+  if (!draft || !phaseReady) return <View style={styles.screen}><LoadingState label="กำลังเปิดร่าง…" /></View>;
   const { event, workspace } = court.data;
   const state = draft.state;
   const done = !!workspace.completedAt;
@@ -147,7 +159,7 @@ export default function CourtDayScreen() {
   const sync = async () => {
     await saveDraft(key, draft);
     const result = await save.mutateAsync({ version: draft.version, state });
-    const next = { ...draft, version: result.version };
+    const next = { ...draft, version: result.version, state: result.state };
     setDraft(next);
     await saveDraft(key, next);
     client.setQueryData<CourtDayResponse>(['court-day', eventId], (data) => data ? { ...data, workspace: result } : data);
@@ -202,7 +214,8 @@ export default function CourtDayScreen() {
   const isPicked = (id: string) => state.documents.some((item) => item.id === id);
   const lead = event.assignee ? `${event.assignee.firstName} ${event.assignee.lastName}` : 'ยังไม่ระบุ';
   const others = event.assignees?.filter((person) => person.userId !== event.assigneeId).map((person) => `${person.user.firstName} ${person.user.lastName}`) ?? [];
-  const savedToServer = workspace.version > 0 && !stale && JSON.stringify(workspace.state) === JSON.stringify(state);
+  // JSONB can return the same nested fields in another order, including for a restored local draft.
+  const savedToServer = workspace.version > 0 && !stale && replaceEqualDeep(workspace.state, state) === workspace.state;
   return <SafeAreaView style={styles.screen}>
     <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ ...pageContent, paddingTop: spacing.sm, gap: spacing.sm, paddingBottom: spacing.xl + keyboardHeight }}>
@@ -219,7 +232,7 @@ export default function CourtDayScreen() {
         {PHASES.map((label, index) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: phase === index }}
           onPress={() => setPhase(index)}
           style={({ pressed }) => [styles.phase, phase === index ? styles.phaseOn : pressed && { backgroundColor: colors.soft }]}>
-          <Text maxFontSizeMultiplier={CHROME_MAX_SCALE} style={[styles.phaseText, phase === index && styles.phaseTextOn]}>{label}</Text>
+          <Text maxFontSizeMultiplier={CHROME_MAX_SCALE} style={[styles.phaseText, phase === index && styles.phaseTextOn]}>{done && index === 1 ? 'ดูผลนัด' : label}</Text>
         </Pressable>)}
       </View>
       {court.isError && <InlineError message="โหลดข้อมูลล่าสุดไม่ได้ แสดงข้อมูลที่เก็บไว้" onRetry={() => court.refetch()} />}
@@ -263,11 +276,16 @@ export default function CourtDayScreen() {
         <Button title="เปิดแฟ้มคดี · เอกสารทั้งหมด" variant="link" onPress={() => router.push(`/case/${event.caseId}?section=documents`)} />
       </> : <Text style={styles.status}>ไปด้วย: {lead}{others.length ? ` และอีก ${others.length} คน` : ''}</Text>}
       {phase !== 0 && <>
-        <TextArea label={phase === 1 ? 'จดสั้นที่ศาล' : 'บันทึกรายละเอียด'} disabled={!editable} maxLength={10000}
-          placeholder="จดสิ่งสำคัญไว้ก่อน เช่น ศาลสั่งอะไร ต้องส่งเอกสารอะไร" value={state.notes} onChange={(notes) => change({ notes })} />
         <TextArea label="ผลนัด" required hint="เติมภายหลังได้ · ต้องกรอกก่อนยืนยันผล" disabled={!editable} maxLength={10000}
-          placeholder="ผลที่เกิดขึ้นในนัดนี้" value={state.outcome} onChange={(outcome) => change({ outcome })} error={shown('outcome')} />
-        <Button title="เก็บใบเสร็จ / ค่าใช้จ่ายของคดีนี้" variant="link" disabled={busy}
+          inputStyle={phase === 1 ? { minHeight: 180, fontSize: 17, lineHeight: 26 } : undefined}
+          placeholder="เช่น ศาลเลื่อนนัด ให้ส่งเอกสารเพิ่ม" value={state.outcome} onChange={(outcome) => change({ outcome })} error={shown('outcome')} />
+        {/* Preparation notes are secondary while recording the outcome; the review phase shows them in full. */}
+        {phase === 1 ? <Disclosure variant="plain" title="บันทึกเตรียมนัด" summary={state.notes.trim() ? 'มีบันทึกไว้ · แตะเพื่อดูหรือแก้' : 'ไม่บังคับ'}>
+          <TextArea label="บันทึกเตรียมนัด" disabled={!editable} maxLength={10000}
+            placeholder="เช่น ประเด็นที่ต้องแถลง เอกสารที่ต้องยื่น" value={state.notes} onChange={(notes) => change({ notes })} />
+        </Disclosure> : <TextArea label="บันทึกเตรียมนัด" disabled={!editable} maxLength={10000}
+          placeholder="เช่น ประเด็นที่ต้องแถลง เอกสารที่ต้องยื่น" value={state.notes} onChange={(notes) => change({ notes })} />}
+        <Button title="ใบเสร็จและค่าใช้จ่าย" variant="link" disabled={busy}
           onPress={() => router.push({ pathname: '/expenses/new', params: { caseId: event.caseId, caseLabel: event.case?.ownRef, eventId } })} />
       </>}
       {phase === 2 && <>
@@ -312,14 +330,17 @@ export default function CourtDayScreen() {
         <InlineError message={submitError || undefined} />
       </>}
       {!done && <View style={{ gap: spacing.xs, marginTop: spacing.md }}>
-        {!savedToServer && localStatus.includes('ไม่สำเร็จ')
+        {/* Device copy and server copy read differently: a plain tag "ในเครื่อง" versus a green tag "เข้าระบบ". */}
+        {!savedToServer && localStatus === LOCAL_FAILED
           ? <InlineError message={localStatus} />
-          : <Text accessibilityLiveRegion="polite" style={styles.status}>
-            {savedToServer ? 'บันทึกร่างเข้าระบบแล้ว · ยังไม่ยืนยันผล' : localStatus}
-          </Text>}
-        {writer && <Button title="บันทึกร่างเข้าระบบ · ยังไม่ยืนยันผล" variant="secondary"
+          : savedToServer || localStatus ? <View accessible accessibilityLiveRegion="polite" style={styles.saveState}>
+            <Tag tone={savedToServer ? 'ok' : 'plain'}>{savedToServer ? 'บันทึกร่างเข้าระบบแล้ว' : localStatus}</Tag>
+            {savedToServer && <Text style={styles.status}>สำนักงานเปิดร่างต่อได้ · ยังไม่ยืนยันผล</Text>}
+          </View> : null}
+        {writer && <Button title="บันทึกร่างเข้าระบบ" variant={phase === 1 ? undefined : 'secondary'}
           onPress={() => { setSubmitError(''); sync().catch((error) => setSubmitError(`บันทึกไม่สำเร็จ · ${error instanceof Error ? error.message : 'ลองใหม่อีกครั้ง'}`)); }}
-          busy={save.isPending && !complete.isPending} disabled={busy || stale || court.isError || court.isFetching} />}
+          busy={save.isPending && !complete.isPending} disabled={savedToServer || busy || stale || court.isError || court.isFetching} />}
+        {writer && phase === 1 && !savedToServer && <Text style={styles.status}>สำนักงานเปิดร่างต่อได้หลังบันทึก ยังไม่ยืนยันผล</Text>}
         {phase !== 2 && submitError ? <InlineError message={submitError} /> : null}
       </View>}
     </ScrollView>

@@ -7,9 +7,9 @@ import { hasTour } from '@/components/onboarding/PageTour';
 import { expandedForVisit } from './guide-helpers';
 import { getPageGuide } from './page-guides';
 
-export function PageGuide({ pathname }: { pathname: string }) {
+export function PageGuide({ pathname, compact = false }: { pathname: string; compact?: boolean }) {
   const guide = getPageGuide(pathname);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(!compact);
   const countedRoute = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!guide) { countedRoute.current = undefined; return; }
@@ -22,9 +22,9 @@ export function PageGuide({ pathname }: { pathname: string }) {
       const preference = localStorage.getItem(`${key}:preference`);
       // On a phone the full guide would take a third of the screen: start as one line unless the user opened it.
       const phone = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px)').matches;
-      setExpanded(phone && !preference ? false : expandedForVisit(visit, preference));
+      setExpanded((compact || phone) && !preference ? false : expandedForVisit(visit, preference));
     } catch { setExpanded(true); }
-  }, [guide?.route]);
+  }, [guide?.route, compact]);
   if (!guide) return null;
   const toggle = () => {
     const next = !expanded;

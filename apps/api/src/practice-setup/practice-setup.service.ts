@@ -299,6 +299,7 @@ export class PracticeSetupService {
           if (!parent) {
             parent = await db.task.create({
               data: {
+                firmId: user.firmId,
                 caseId,
                 title: CASE_STAGE_LABELS_TH[stage],
                 assigneeId: preview.ownerId,
@@ -314,6 +315,7 @@ export class PracticeSetupService {
             const assigneeId = resolveAssignee({ primaryRole: step.primaryRole, secondaryRole: step.secondaryRole, firmMembers, teamIds, ownerId: preview.ownerId });
             const subtask = await db.task.create({
               data: {
+                firmId: user.firmId,
                 caseId,
                 title: stepTaskTitle(step, side),
                 description: step.instructions,
@@ -336,6 +338,7 @@ export class PracticeSetupService {
             const assigneeId = resolveAssignee({ primaryRole: step.primaryRole, secondaryRole: step.secondaryRole, firmMembers, teamIds, ownerId: preview.ownerId });
             const task = await db.task.create({
               data: {
+                firmId: user.firmId,
                 caseId,
                 title: stepTaskTitle(step, side),
                 description: step.instructions,
@@ -483,6 +486,7 @@ export class PracticeSetupService {
     if (!parent) {
       parent = await this.prisma.task.create({
         data: {
+          firmId: user.firmId,
           caseId,
           title: CASE_STAGE_LABELS_TH[stage],
           assigneeId: c.leadLawyerId,
@@ -497,6 +501,7 @@ export class PracticeSetupService {
       tasks.map((t, index) =>
         this.prisma.task.create({
           data: {
+            firmId: user.firmId,
             caseId,
             title: t.title.trim(),
             description: t.description ?? null,

@@ -91,7 +91,8 @@ export class EscalationScheduler {
 
     const perFirm = new Map<string, number>();
     for (const task of tasks) {
-      if (!task.dueDate) continue;
+      const firmId = task.case?.firmId ?? task.firmId;
+      if (!task.dueDate || !firmId || (task.firmId && task.firmId !== firmId)) continue;
       if (task.case) perFirm.set(task.case.firmId, (perFirm.get(task.case.firmId) ?? 0) + 1);
       const overdueDays = overdueDaysOf(task.dueDate, now);
       const item: EscalationItem = {
@@ -99,7 +100,6 @@ export class EscalationScheduler {
         label: overdueDays >= 1 ? `เลยกำหนด ${overdueDays} วัน` : 'ครบกำหนดพรุ่งนี้',
         reference: task.case ? (formatCaseNotificationReference(task.case) ?? `คดี: ${task.case.title}`) : null,
       };
-      const firmId = task.case?.firmId ?? null;
       add(firmId, task.assigneeId, item);
       if (overdueDays >= 1 && task.case) add(firmId, task.case.leadLawyerId, item);
       if (overdueDays >= 3 && task.case) {
@@ -152,10 +152,12 @@ export class EscalationScheduler {
     });
 
     for (const hold of holds) {
+      const firmId = hold.task.case?.firmId ?? hold.task.firmId;
+      if (!firmId || (hold.task.firmId && hold.task.firmId !== firmId)) continue;
       const targets = [hold.followerUserId ?? hold.createdById];
       await this.notifier.notifyAssigned({
         category: NotificationCategory.TASK,
-        firmId: hold.task.case?.firmId ?? null,
+        firmId,
         userIds: targets,
         actorUserId: '',
         summaryText:

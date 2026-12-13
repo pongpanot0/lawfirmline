@@ -3,7 +3,8 @@ import { buildTeamDigest, NEWCOMER_DAYS, previousWorkingDay, TeamDigestInput, Te
 
 const today = new Date('2026-11-09T01:30:00Z');
 const member = (userId = 'a') => ({ userId, firstName: userId, lastName: 'ใจดี', role: 'LAWYER', onLeave: false });
-const load = (userId = 'a', openPoints = 0, overdueCount = 0, standardPoints?: number): TeamRadarMember & { standardPoints?: number } => ({
+const load = (userId = 'a', openPoints = 0, overdueCount = 0, standardPoints = HEAVY_QUEUE_POINTS): TeamRadarMember => ({
+  standup: 'not_required', coaching: { unacknowledged: 0, lastSentAt: null },
   ...member(userId), openPoints, overdueCount, standardPoints, openCount: 1, reviewCount: 0, unscheduledCount: 0, days: [],
 });
 const task = (overrides: Partial<TeamDigestTask> = {}): TeamDigestTask => ({

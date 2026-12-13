@@ -705,6 +705,7 @@ export class IntakeService {
       if (!step?.title?.trim()) continue;
       await this.prisma.task.create({
         data: {
+          firmId: user.firmId,
           intakeId,
           title: step.title.trim(),
           description: step.instructions,

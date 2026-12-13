@@ -2,7 +2,7 @@ import { todoAssignmentProblem } from './todo-assignment';
 import { length as isLength } from 'class-validator';
 import { ModuleRef } from '@nestjs/core';
 import { WorkflowsService } from '../workflows/workflows.service';
-import { assertFirmRefs } from '../common/firm-refs';
+import { assertFirmRefs, firmTaskScope } from '../common/firm-refs';
 import { canCompleteFromLine, canHandoffFromLine, lineActions } from '../notifications/line-actions';
 import {
   BadRequestException,
@@ -133,20 +133,6 @@ export class TasksService {
     }
   }
 
-  /**
-   * A standalone task carries no `firmId`; its tenancy is whatever firm the
-   * assignee or creator belongs to — the same derivation `findMine` uses.
-   */
-  private standaloneFirmScope(user: AuthUser): Prisma.TaskWhereInput {
-    return {
-      OR: [
-        { firmId: user.firmId },
-        { firmId: null, assignee: { firmMembers: { some: { firmId: user.firmId } } } },
-        { firmId: null, createdBy: { firmMembers: { some: { firmId: user.firmId } } } },
-      ],
-    };
-  }
-
   /** Firm members (not external) among userIds who pass the same access check as opening the task. */
   async filterUsersWhoCanSeeTask(taskId: string, userIds: string[], firmId: string): Promise<string[]> {
     if (!userIds.length) return [];
@@ -192,7 +178,7 @@ export class TasksService {
   async assertAccess(taskId: string, user: AuthUser) {
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) throw new NotFoundException('Task not found');
-    if (task.firmId && task.firmId !== user.firmId) throw new NotFoundException('Task not found');
+    if (user.firmRole === FirmRole.EXTERNAL || (task.firmId && task.firmId !== user.firmId)) throw new NotFoundException('Task not found');
     if (task.caseId) {
       if (!(await this.caseAccess.canAccessCase(user, task.caseId))) {
         const delivered = await this.prisma.task.findFirst({
@@ -206,7 +192,7 @@ export class TasksService {
     // Tenancy first: another firm's todo must look like it does not exist,
     // owner included — OWNER is only an owner of their own firm.
     const inFirm = await this.prisma.task.findFirst({
-      where: { id: taskId, caseId: null, ...this.standaloneFirmScope(user) },
+      where: { id: taskId, caseId: null, ...firmTaskScope(user.firmId) },
       select: { id: true },
     });
     if (!inFirm) throw new NotFoundException('Task not found');
@@ -214,7 +200,7 @@ export class TasksService {
     if (hasFirmCapability(user.firmRole, 'viewAllCases')) return task;
     if (task.assigneeId === user.id || task.createdById === user.id) return task;
     if (task.reviewerId === user.id) return task;
-    // Sending for review changes the assignee; the sender still needs to follow the delivered work.
+    // Earlier handoffs could change the assignee. Keep the sender’s access to delivered work.
     if ([TaskStatus.PENDING_REVIEW, TaskStatus.DONE].includes(task.status as TaskStatus)) {
       const delivered = await this.prisma.taskAssignmentLog.findFirst({ where: { taskId, action: TaskLogAction.HANDED_OFF, fromUserId: user.id } });
       if (delivered) return task;
@@ -450,14 +436,11 @@ export class TasksService {
     const tasks = await this.prisma.task.findMany({
       where: view === 'all' ? {
         parentId: null,
-        assignee: { firmMembers: { some: { firmId: user.firmId } } },
+        // The office keeps its work after an employee leaves. Preserve the staff filter for limited roles.
+        ...(hasFirmCapability(user.firmRole, 'viewAllCases') ? {} : { assignee: { firmMembers: { some: { firmId: user.firmId } } } }),
         ...this.caseAccess.getTaskFilterForUser(user),
       } : {
         AND: [
-          { OR: [
-            { case: { firmId: user.firmId, deletedAt: null } },
-            { caseId: null, ...this.standaloneFirmScope(user) },
-          ] },
           this.caseAccess.getTaskAccessFilterForUser(user),
           viewFilter,
         ],
@@ -1279,8 +1262,8 @@ export class TasksService {
   }
 
   async acceptStandalone(taskId: string, user: AuthUser) {
-    const task = await this.prisma.task.findFirst({ where: { id: taskId, caseId: null } });
-    if (!task || (task.firmId && task.firmId !== user.firmId)) throw new NotFoundException('ไม่พบงานนี้');
+    const task = await this.prisma.task.findFirst({ where: { id: taskId, caseId: null, ...firmTaskScope(user.firmId) } });
+    if (!task) throw new NotFoundException('ไม่พบงานนี้');
     this.assertReviewer(task, null, user);
     if (task.status !== TaskStatus.PENDING_REVIEW) throw new BadRequestException('งานนี้ไม่ได้อยู่ในสถานะรอตรวจ');
     await this.assertRoutineReady(task);
@@ -1291,8 +1274,8 @@ export class TasksService {
   }
 
   async rejectStandalone(taskId: string, user: AuthUser, dto: RejectTaskDto) {
-    const task = await this.prisma.task.findFirst({ where: { id: taskId, caseId: null } });
-    if (!task || (task.firmId && task.firmId !== user.firmId)) throw new NotFoundException('ไม่พบงานนี้');
+    const task = await this.prisma.task.findFirst({ where: { id: taskId, caseId: null, ...firmTaskScope(user.firmId) } });
+    if (!task) throw new NotFoundException('ไม่พบงานนี้');
     this.assertReviewer(task, null, user);
     if (task.status !== TaskStatus.PENDING_REVIEW) throw new BadRequestException('งานนี้ไม่ได้อยู่ในสถานะรอตรวจ');
     return this.sendBack(task, user, dto.reason);
