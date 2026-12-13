@@ -1,3 +1,4 @@
+import { firmTaskScope } from '../common/firm-refs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { mockTaskHistoryTransaction } from '../../test/task-history-prisma';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
@@ -494,12 +495,7 @@ describe('TasksService on-hold', () => {
 
       expect(realFilter).toEqual({
         AND: [
-          {
-            OR: [
-              { case: { firmId: 'firm-1', deletedAt: null } },
-              { caseId: null, OR: [{ firmId: 'firm-1' }, { firmId: null, createdBy: { firmMembers: { some: { firmId: 'firm-1' } } } }] },
-            ],
-          },
+          firmTaskScope('firm-1'),
           {
             OR: [
               { assigneeId: 'user-2' },
@@ -534,6 +530,13 @@ describe('TasksService on-hold', () => {
         AND: expect.arrayContaining([{ OR: [{ reviewerId: 'user-1', OR: [{ caseId: null }, { case: { deletedAt: null } }] }, { reviewerId: null, case: { leadLawyerId: 'user-1', deletedAt: null } }] }]),
       }));
       expect(JSON.stringify(where)).not.toContain('"assigneeId":"user-1"');
+    });
+
+    it('keeps the firm’s tasks on the owner board when a former assignee has left', async () => {
+      mockCaseAccess.getTaskFilterForUser.mockReturnValue(firmTaskScope(user.firmId));
+      mockPrisma.task.findMany.mockResolvedValue([]);
+      await service.findMine({ ...user, firmRole: FirmRole.OWNER });
+      expect(mockPrisma.task.findMany.mock.calls[0][0].where).toEqual({ parentId: null, ...firmTaskScope(user.firmId) });
     });
 
     it('scopes tasks (standalone and case alike) to the firm and the role-based filter', async () => {

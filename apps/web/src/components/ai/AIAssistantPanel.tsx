@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { useRef, useState } from 'react';
 import {
   Sparkles,
@@ -64,13 +65,14 @@ const AI_ACTIONS = [
 ] as const;
 
 interface AIAssistantPanelProps {
+  triggerTarget?: HTMLElement | null;
   /** When opened from within a case, skips the case picker for "summarize". */
   caseId?: string;
   /** เปิดจากหน้าเรื่องรับเข้า — chat โหมดเดียวกับคดี */
   intakeId?: string;
 }
 
-export function AIAssistantPanel({ caseId, intakeId }: AIAssistantPanelProps) {
+export function AIAssistantPanel({ caseId, intakeId, triggerTarget }: AIAssistantPanelProps) {
   const { token } = useAuth();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
@@ -154,18 +156,20 @@ export function AIAssistantPanel({ caseId, intakeId }: AIAssistantPanelProps) {
   };
 
   if (!open) {
-    return (
+    const trigger = (
       <button
         type="button"
         onClick={() => setOpen(true)}
         title="กดเพื่อให้ AI ช่วยสรุป ร่างข้อความ หรือค้นข้อมูลคดี"
-        className="fixed bottom-6 right-6 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-card motion-safe:transition-transform motion-safe:hover:scale-105"
+        className={triggerTarget
+          ? 'flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg text-sm font-medium hover:bg-muted lg:px-3'
+          : "fixed bottom-6 right-6 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-card motion-safe:transition-transform motion-safe:hover:scale-105"}
       >
         <Sparkles className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">ผู้ช่วย AI</span>
-        <span className="sr-only sm:hidden">ผู้ช่วย AI</span>
+        <span className={triggerTarget ? 'sr-only lg:not-sr-only' : 'sr-only sm:not-sr-only'}>ผู้ช่วย AI</span>
       </button>
     );
+    return triggerTarget ? createPortal(trigger, triggerTarget) : trigger;
   }
 
   return (

@@ -67,12 +67,11 @@ export async function assertFirmRefs(
   }
 }
 
-/** Same tenant rule as the daily board, including unambiguous legacy personal tasks. */
+/** Membership can change. Legacy tasks need a durable case or intake link until ownership is verified. */
 export function firmTaskScope(firmId: string): Prisma.TaskWhereInput {
   return { OR: [
     { firmId, OR: [{ caseId: null }, { case: { firmId, deletedAt: null } }] },
     { firmId: null, case: { firmId, deletedAt: null } },
     { firmId: null, caseId: null, intake: { firmId } },
-    { firmId: null, caseId: null, intakeId: null, createdBy: { firmMembers: { some: { firmId }, every: { firmId } } } },
   ] };
 }

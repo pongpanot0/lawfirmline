@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-13",
+  "designSystem": "design.md",
+  "genre": "modern-minimal",
+  "framework": "Next.js App Router",
+  "typography": "Trirong, Noto Sans Thai, Inter",
+  "palette": "tokens.css",
+  "spacing": "4pt",
+  "motion": "GSAP installed, no new motion",
+  "native": "apps/mobile/src/theme.ts"
+}

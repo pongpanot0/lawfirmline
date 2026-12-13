@@ -10,8 +10,8 @@ export const PAGE_TOUR_STEPS: Record<string, TourStep[]> = {
     { selector: 'text:มีรายชื่อลูกความหรือคดีเดิมใน Excel? นำเข้าจาก CSV', title: 'นำเข้าข้อมูลเดิม', body: 'กดเพื่อเปิด แล้วดาวน์โหลดแบบฟอร์ม CSV กรอกรายชื่อลูกความ/คดีเดิม แล้วอัปโหลดกลับเข้าระบบได้ทีละหลายรายการ', placement: 'right' },
   ],
   '/my-day': [
-    { selector: 'main h1', title: 'วันของฉัน', body: 'สิ่งที่ต้องทำวันนี้-พรุ่งนี้ ทั้งนัดและงาน ในที่เดียว', placement: 'right' },
-    { selector: 'text:งานทีม', title: 'สลับดูงานทีม', body: 'ดูงานของตัวเองหรือของทั้งทีมได้', placement: 'bottom' },
+    { selector: 'main h1', title: 'งานวันนี้', body: 'ดูนัดตามวันและเลขคดี แล้วเปิดแฟ้มหรือบันทึกผลนัด', placement: 'right' },
+    { selector: 'text:งานของฉัน', title: 'รายการงาน', body: 'เลือกดูงานของฉัน งานเกินกำหนด หรืองานที่รอตรวจ', placement: 'bottom' },
   ],
   '/todos': [
     { selector: 'text:เพิ่มงาน', title: 'เพิ่มงาน', body: 'สร้างงานทั่วไปและมอบหมายให้ตัวเองหรือทีมได้', placement: 'left' },

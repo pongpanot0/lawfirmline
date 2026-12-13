@@ -1,3 +1,4 @@
+import { firmTaskScope } from '../common/firm-refs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { FirmRole } from '@lawfirm/shared';
 import { DashboardService } from './dashboard.service';
@@ -109,6 +110,7 @@ describe('DashboardService', () => {
     expect(mockPrisma.task.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [firmTaskScope('firm-1')],
           assigneeId: 'user-1',
           status: { in: ['IN_PROGRESS', 'PENDING_REVIEW', 'NEEDS_REVISION'] },
           OR: [{ caseId: null }, { case: { firmId: 'firm-1' } }],

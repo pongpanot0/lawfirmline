@@ -21,9 +21,10 @@ interface TopNavbarProps {
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
   onMenuClick?: () => void;
+  assistantRef?: React.Ref<HTMLDivElement>;
 }
 
-export function TopNavbar({ user, onLogout, searchQuery, onSearchChange, onMenuClick }: TopNavbarProps) {
+export function TopNavbar({ user, onLogout, searchQuery, onSearchChange, onMenuClick, assistantRef }: TopNavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const casePath = pathname.match(/^\/cases\/[^/]+$/);
@@ -76,7 +77,7 @@ export function TopNavbar({ user, onLogout, searchQuery, onSearchChange, onMenuC
         <div ref={menuRef} className="relative flex">
           <Link href={taskHref} onClick={() => setOpen(false)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-l-lg border border-r-0 border-input bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Plus className="h-4 w-4" aria-hidden />
-            <span>{d.topbar.newTask}</span>
+            <span className={assistantRef ? 'max-[375px]:sr-only' : undefined}>{d.topbar.newTask}</span>
           </Link>
           <button
             type="button"
@@ -112,6 +113,7 @@ export function TopNavbar({ user, onLogout, searchQuery, onSearchChange, onMenuC
             </div>
           )}
         </div>
+        {assistantRef && <div ref={assistantRef} />}
         {hasTour(pathname) && (
           <Button
             variant="ghost"

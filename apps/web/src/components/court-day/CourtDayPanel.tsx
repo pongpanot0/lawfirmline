@@ -42,6 +42,9 @@ const inputClass =
   'min-h-11 min-w-0 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const linkClass =
   'inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+// Flexible footer actions so both fit at 320px without overflow.
+const footerButton =
+  'h-auto min-h-11 min-w-0 flex-auto whitespace-nowrap px-1 py-2 text-xs leading-tight min-[390px]:text-sm sm:px-3 sm:flex-none sm:basis-auto';
 
 const EXPENSE_CATEGORY_EN: Record<(typeof EXPENSE_CATEGORIES)[number], string> = {
   ค่าเดินทาง: 'Travel',
@@ -72,6 +75,15 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [stage, setStage] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
+  const startsAt = data?.event.startAt;
+  useEffect(() => {
+    if (!startsAt) return;
+    const delay = Date.parse(startsAt) - Date.now();
+    if (delay <= 0) { if (clock < Date.parse(startsAt)) setClock(Date.now()); return; }
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.min(delay + 50, 2 ** 31 - 1));
+    return () => window.clearTimeout(timer);
+  }, [startsAt, clock]);
   const router = useRouter();
   const [itemTitle, setItemTitle] = useState('');
   const [downloading, setDownloading] = useState('');
@@ -89,6 +101,10 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
   const lock = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const alertBox = useRef<HTMLDivElement>(null);
+  // Step from the URL is applied once per opened event, never on conflict reloads.
+  const openedFor = useRef('');
+  const scrollPending = useRef(false);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -122,6 +138,19 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
       setConflict(!!pending && pending.version !== response.workspace.version);
       if (pending && pending.version !== response.workspace.version)
         setError('CONFLICT');
+      if (openedFor.current !== eventId) {
+        openedFor.current = eventId;
+        // ?step=outcome opens the result form only once the hearing has started.
+        const started = new Date(response.event.startAt).getTime() <= Date.now();
+        const wantsOutcome =
+          new URLSearchParams(window.location.search).get('step') === 'outcome';
+        const openOutcome = wantsOutcome && started && !response.workspace.completedAt;
+        if (wantsOutcome && !openOutcome) syncStepUrl(false);
+        setStage(openOutcome ? 1 : 0);
+        setShowValidation(false);
+        setOfflineUrl('');
+        scrollPending.current = true;
+      }
     } catch {
       setError('LOAD_ERROR');
     } finally {
@@ -131,6 +160,17 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (loading || !scrollPending.current) return;
+    scrollPending.current = false;
+    requestAnimationFrame(() => {
+      if (stage === 1) heading.current?.focus({ preventScroll: true });
+      scrollToTop();
+    });
+  }, [loading, stage]);
+  useEffect(() => {
+    if (error) alertBox.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   useEffect(() => {
     if ((!dirty || draftCached) && !busy) return;
     const prevent = (e: BeforeUnloadEvent) => {
@@ -162,11 +202,30 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
     if (!conflict) setError('');
     setCopied(false);
   }
+  function scrollToTop() {
+    (panel.current?.closest('main') ?? document.querySelector('main'))?.scrollTo({
+      top: 0,
+      behavior: 'instant',
+    });
+  }
+  // Keeps ?step=outcome in sync for prep/outcome only; review is never deep-linked.
+  function syncStepUrl(outcome: boolean) {
+    try {
+      const url = new URL(window.location.href);
+      if (outcome) url.searchParams.set('step', 'outcome');
+      else url.searchParams.delete('step');
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl)
+        window.history.replaceState(window.history.state, '', nextUrl);
+    } catch {}
+  }
   function go(next: number) {
     setStage(next);
+    if (next < 2) syncStepUrl(next === 1);
     requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true });
-      panel.current?.closest('main')?.scrollTo({ top: 0, behavior: 'instant' });
+      scrollToTop();
     });
   }
   function failure(err: unknown) {
@@ -232,7 +291,10 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
         data.event.updatedAt,
       );
       setData({ ...data, workspace });
-      requestAnimationFrame(() => heading.current?.focus());
+      requestAnimationFrame(() => {
+        heading.current?.focus({ preventScroll: true });
+        scrollToTop();
+      });
     } catch (err) {
       failure(err);
     } finally {
@@ -308,7 +370,7 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
 
   if (loading)
     return (
-      <div role="status" aria-label={t.loading} className="mx-auto max-w-5xl space-y-5 pb-8">
+      <div role="status" aria-label={t.loading} className="mx-auto max-w-4xl space-y-3 pb-4">
         <Skeleton className="h-5 w-24" />
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-4 w-1/2" />
@@ -337,7 +399,7 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
       timeStyle: 'short',
       timeZone: 'Asia/Bangkok',
     }).format(new Date(value));
-  const future = new Date(event.startAt).getTime() > Date.now();
+  const future = Date.parse(event.startAt) > clock;
   const valid =
     !!state.outcome.trim() &&
     (!state.nextHearing ||
@@ -363,7 +425,7 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
   return (
     <div
       ref={panel}
-      className="mx-auto max-w-5xl space-y-5 pb-8"
+      className="mx-auto max-w-4xl space-y-3 pb-4"
       data-testid="court-day"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -379,12 +441,14 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
           {t.case}
         </Link>
       </div>
-      <header className="rounded-xl border border-l-4 border-l-warning bg-warning/5 p-5 shadow-sm">
-        <PageHeader
-          title={event.title}
-          description={`${t.title} · ${event.case.ownRef} · ${event.case.title}`}
-        />
-        <div className="-mt-4 flex min-w-0 flex-wrap gap-x-5 gap-y-2 break-words text-sm">
+      <header className="rounded-xl border border-l-4 border-l-[var(--color-brass)] bg-card px-4 py-3 shadow-sm sm:px-5">
+        <p className="min-w-0 break-words text-xs font-medium text-muted-foreground">
+          {t.title} · {event.case.ownRef} · {event.case.title}
+        </p>
+        <h1 className="mt-1 break-words text-xl font-semibold leading-snug sm:text-2xl">
+          {event.title}
+        </h1>
+        <div className="mt-2 flex min-w-0 flex-wrap gap-x-4 gap-y-1 break-words text-sm">
           <p className="font-medium">
             {date(event.startAt)}{' '}
             <span className="font-normal text-muted-foreground">
@@ -409,8 +473,9 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
       )}
       {error && (
         <div
+          ref={alertBox}
           role="alert"
-          className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
+          className="scroll-mt-20 space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
           <p>
             {error === 'LOAD_ERROR'
@@ -517,23 +582,55 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
         </section>
       ) : (
         <>
-          <nav
-            aria-label={t.title}
-            className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
-          >
-            {[t.prep, t.outcome, t.review].map((label, index) => (
-              <div key={label} aria-current={stage === index ? 'step' : undefined} className={cn('flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-medium sm:text-sm', stage === index ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground')}>
-                {index < stage ? <CheckCircle2 className="h-5 w-5" /> : <span>{index + 1}</span>}<span>{label}</span>
-              </div>
-            ))}
+          <span id="court-review-hint" className="sr-only">
+            {locale === 'th' ? 'เปิดจากปุ่มตรวจรายการก่อนบันทึกในขั้นบันทึกผลนัด' : 'Use Review before recording in the outcome step.'}
+          </span>
+          <nav aria-label={t.title} className="grid grid-cols-3 border-b">
+            {[t.stepPrep, t.stepOutcome, t.stepReview].map((label, index) => {
+              const current = stage === index;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-current={current ? 'step' : undefined}
+                  aria-describedby={index === 2 && !current ? 'court-review-hint' : undefined}
+                  // Review opens only through the explicit inspect action.
+                  disabled={busy || (index === 1 && future) || (index === 2 && !current)}
+                  onClick={() => {
+                    if (!current) go(index);
+                  }}
+                  className={cn(
+                    '-mb-px flex min-h-11 min-w-0 items-center justify-center gap-1 border-b-2 px-0 py-2 text-center text-xs font-medium leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default',
+                    current
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:hover:text-muted-foreground',
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'hidden min-[375px]:flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] tabular-nums',
+                      current ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                    )}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="max-w-full whitespace-nowrap">{label}</span>
+                </button>
+              );
+            })}
           </nav>
           <h2
             ref={heading}
             tabIndex={-1}
-            className="scroll-mt-20 text-lg font-semibold outline-none"
+            className={cn(
+              'scroll-mt-20 text-lg font-semibold outline-none',
+              stage === 1 && 'sr-only',
+            )}
           >
             {sectionTitle}
           </h2>
+          {stage === 0 && future && <p role="status" className="text-sm text-muted-foreground">{t.future}</p>}
           {stage === 0 &&
             (unavailableDocuments.length > 0 ||
               unavailableTasks.length > 0) && (
@@ -844,16 +941,6 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
                     {t.future}
                   </p>
                 )}
-                {state.notes && (
-                  <details className="rounded-lg bg-muted/40 p-3 text-sm">
-                    <summary className="cursor-pointer py-1 font-medium">
-                      {t.notes}
-                    </summary>
-                    <p className="mt-3 whitespace-pre-wrap break-words">
-                      {state.notes}
-                    </p>
-                  </details>
-                )}
                 <label className="block text-sm font-medium">
                   {t.resultLabel}
                   <textarea
@@ -866,6 +953,19 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
                     onChange={(e) => edit({ outcome: e.target.value })}
                   />
                 </label>
+                {state.notes && (
+                  <details className="rounded-lg bg-muted/40 p-3 text-sm">
+                    <summary className="cursor-pointer py-1 font-medium">
+                      {t.notes}
+                    </summary>
+                    <p className="mt-3 whitespace-pre-wrap break-words">
+                      {state.notes}
+                    </p>
+                  </details>
+                )}
+                <div>
+                <h3 className="text-sm font-semibold">{t.afterHearing}</h3>
+                <div className="mt-1 divide-y">
                 <Option
                   label={t.nextHearing}
                   checked={state.nextHearing}
@@ -1011,6 +1111,8 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
                     </label>
                   )}
                 </Option>
+                </div>
+                </div>
               </section>
             )}
             {stage === 2 && (
@@ -1059,30 +1161,32 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
               </section>
             )}
           </fieldset>
-          <details open className="rounded-lg border bg-card p-3"><summary className="disclosure cursor-pointer text-sm font-medium">{locale === 'th' ? 'เก็บไว้ดูตอนไม่มีสัญญาณ' : 'Offline use'}</summary>
+          <details key={stage === 0 ? 'prep' : 'result'} open={stage === 0} className="rounded-lg border bg-card p-3"><summary className="disclosure cursor-pointer text-sm font-medium">{locale === 'th' ? 'เก็บไว้ดูตอนไม่มีสัญญาณ' : 'Offline use'}</summary>
             <p className="text-sm font-medium">{locale === 'th' ? 'เตรียมใช้งานเมื่อไม่มีอินเทอร์เน็ต' : 'Prepare for offline use'}</p>
             <p className="mt-1 text-xs text-muted-foreground">{locale === 'th' ? 'บันทึกแฟ้มก่อน แล้วเก็บไฟล์ที่เลือกและแบบบันทึกไว้ในเครื่อง 24 ชั่วโมง รวมไฟล์ไม่เกิน 50 MB' : 'Save first, then store selected files and notes on this device for 24 hours, up to 50 MB.'}</p>
             <div className="mt-2 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={dirty || busy || offlineBusy || conflict} className="min-h-11" onClick={async () => { if (!token || !user || !data || !state) return; setOfflineBusy(true); try { setOfflineUrl(await prepareCourtOffline(token, user, data, state, locale)); } catch(e) { setError(e instanceof Error ? e.message : t.error); } finally { setOfflineBusy(false); } }}>{offlineBusy ? (locale === 'th' ? 'กำลังเก็บไฟล์…' : 'Saving files…') : (locale === 'th' ? 'เก็บแฟ้มไว้ใช้แบบออฟไลน์' : 'Save an offline pack')}</Button>{offlineUrl && <a className={linkClass} href={offlineUrl}>{locale === 'th' ? 'เปิดแฟ้มออฟไลน์' : 'Open offline pack'}<ChevronRight className="h-4 w-4" aria-hidden /></a>}</div>
           </details>
-          <footer className="sticky bottom-0 z-[45] flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-sm sm:p-4">
+          <footer className="sticky bottom-0 z-[45] flex flex-col gap-2 rounded-xl border bg-card p-2 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-3">
             <p
               role="status"
               aria-live="polite"
-              className="text-xs text-muted-foreground"
+              className="min-w-0 px-1 text-xs text-muted-foreground"
             >
               {busy
                 ? t.saving
-                : dirty
-                  ? t.unsaved
-                  : workspace.updatedAt
-                    ? t.saved
-                    : t.prep}
+                : stage === 1 && (dirty || !workspace.updatedAt)
+                  ? t.reviewSavesDraft
+                  : dirty
+                    ? t.unsaved
+                    : workspace.updatedAt
+                      ? stage === 0 ? t.saved : t.draftStatus
+                      : sectionTitle}
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex min-w-0 gap-2 sm:shrink-0">
               {stage > 0 && (
                 <Button
                   variant="outline"
-                  className="min-h-11"
+                  className={footerButton}
                   disabled={busy}
                   onClick={() => go(stage - 1)}
                 >
@@ -1092,7 +1196,7 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
               {stage === 0 && (
                 <Button
                   variant="outline"
-                  className="min-h-11"
+                  className={footerButton}
                   disabled={
                     busy || conflict || (!dirty && !!workspace.updatedAt)
                   }
@@ -1101,9 +1205,9 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
                   {t.save}
                 </Button>
               )}
-              {stage < 2 ? (
+              {stage === 0 && future ? null : stage < 2 ? (
                 <Button
-                  className="min-h-11"
+                  className={footerButton}
                   disabled={busy || conflict}
                   onClick={() => save(stage + 1)}
                 >
@@ -1111,7 +1215,7 @@ export function CourtDayPanel({ eventId }: { eventId: string }) {
                 </Button>
               ) : (
                 <Button
-                  className="min-h-11"
+                  className={footerButton}
                   disabled={busy || conflict || future}
                   onClick={() => { if (!valid) { setShowValidation(true); return; } void complete(); }}
                 >
@@ -1137,7 +1241,7 @@ function Option({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border p-3 sm:p-4">
+    <div className="py-1">
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
         <input
           type="checkbox"
@@ -1147,7 +1251,7 @@ function Option({
         />
         {label}
       </label>
-      {checked && <div className="mt-3 space-y-3">{children}</div>}
+      {checked && <div className="mb-3 mt-1 min-w-0 space-y-3 sm:pl-8">{children}</div>}
     </div>
   );
 }

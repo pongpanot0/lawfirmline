@@ -23,10 +23,12 @@ describe('Owner daily operations', () => {
     await expect(service.board({ ...owner, firmRole: FirmRole.LAWYER }, '2026-09-27')).rejects.toThrow(ForbiddenException);
     expect(prisma.task.findMany).not.toHaveBeenCalled();
   });
-  it('keeps explicit firm scope and omits ambiguous legacy multi-firm personal work', () => {
-    expect(dailyTaskScope('firm')).toMatchObject({ OR: expect.arrayContaining([
-      { firmId: 'firm', OR: [{ caseId: null }, { case: { firmId: 'firm', deletedAt: null } }] }, { firmId: null, caseId: null, intakeId: null, createdBy: { firmMembers: { some: { firmId: 'firm' }, every: { firmId: 'firm' } } } },
-    ]) });
+  it('never infers a former employee’s task ownership from membership', () => {
+    expect(dailyTaskScope('firm')).toEqual({ OR: [
+      { firmId: 'firm', OR: [{ caseId: null }, { case: { firmId: 'firm', deletedAt: null } }] },
+      { firmId: null, case: { firmId: 'firm', deletedAt: null } },
+      { firmId: null, caseId: null, intake: { firmId: 'firm' } },
+    ] });
   });
   it('moves a task up transactionally without changing deadlines or assignees', async () => {
     await expect(service.move(owner, 'b', 'UP')).resolves.toEqual({ changed: true });

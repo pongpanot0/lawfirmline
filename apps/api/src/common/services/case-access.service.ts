@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthUser, FirmRole, hasFirmCapability } from '@lawfirm/shared';
 import { Prisma } from '../../generated/prisma';
+import { firmTaskScope } from '../firm-refs';
 import { PrismaService } from '../../prisma/prisma.module';
 
 @Injectable()
@@ -97,16 +98,7 @@ export class CaseAccessService {
       return { id: '__external_has_no_task_access__' };
     }
 
-    // New tasks carry explicit tenancy; legacy tasks retain their original scope.
-    const firmScope: Prisma.TaskWhereInput = {
-      OR: [
-        { case: { firmId: user.firmId, ...CaseAccessService.NOT_DELETED } },
-        {
-          caseId: null,
-          OR: [{ firmId: user.firmId }, { firmId: null, createdBy: { firmMembers: { some: { firmId: user.firmId } } } }],
-        },
-      ],
-    };
+    const firmScope = firmTaskScope(user.firmId);
 
     if (hasFirmCapability(user.firmRole, 'viewAllCases')) {
       return firmScope;
@@ -146,23 +138,19 @@ export class CaseAccessService {
 
   /** Same access as opening /tasks/:id, including personal tasks created by the caller. */
   getTaskAccessFilterForUser(user: AuthUser): Prisma.TaskWhereInput {
-    const standalone: Prisma.TaskWhereInput = {
-      caseId: null,
-      AND: [
-        { OR: [
-          { assignee: { firmMembers: { some: { firmId: user.firmId } } } },
-          { createdBy: { firmMembers: { some: { firmId: user.firmId } } } },
-        ] },
-        ...(hasFirmCapability(user.firmRole, 'viewAllCases') ? [] : [{ OR: [
-          { assigneeId: user.id }, { createdById: user.id }, { reviewerId: user.id }, this.getTaskFilterForUser(user),
-        ] }]),
-      ],
-    };
-    return { OR: [
+    if (user.firmRole === FirmRole.EXTERNAL) return { id: '__external_has_no_task_access__' };
+    // Membership of the creator/worker alone cannot establish which firm owns a task.
+    const scope = firmTaskScope(user.firmId);
+    if (hasFirmCapability(user.firmRole, 'viewAllCases')) return scope;
+    return { AND: [scope, { OR: [
       { case: this.getCaseFilterForUser(user) },
-      { case: { firmId: user.firmId, ...CaseAccessService.NOT_DELETED }, ...this.deliveredTaskFilter(user) },
-      standalone,
-    ] };
+      { caseId: { not: null }, ...this.deliveredTaskFilter(user) },
+      { caseId: null, OR: [
+        { assigneeId: user.id }, { createdById: user.id }, { reviewerId: user.id },
+        { observers: { some: { userId: user.id } } },
+        this.getTaskFilterForUser(user),
+      ] },
+    ] }] };
   }
 
   private deliveredTaskFilter(user: AuthUser): Prisma.TaskWhereInput {

@@ -316,6 +316,7 @@ export class CourtDayService {
           // through the existing handoff controls and audit history.
           const task = await db.task.create({
             data: {
+              firmId: user.firmId,
               caseId: event.caseId,
               title: state.taskTitle.trim(),
               description: `ติดตามผลนัด ${currentEvent.title}`,

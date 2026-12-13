@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -28,8 +28,8 @@ import {
   BellRing,
   UserX,
   CalendarClock,
+  NotebookPen,
 } from 'lucide-react-native';
-import { ProgressRing } from '@/components/ProgressRing';
 import type { TaskItem } from '@/api/types';
 import { liftedCard, Masthead, mastheadStyles } from '@/components/Masthead';
 import { useAuth } from '@/api/auth';
@@ -72,7 +72,7 @@ const SHORTCUTS = [
  * The whole row is one target (court → วันขึ้นศาล, other events → ทีมที่ไปด้วย, tasks → งาน). People are read here and
  * opened from "กำลังคนวันนี้" or the ทีม tab, so small name links nested in the row can no longer misroute a tap.
  */
-function AgendaRow({ item, onPress, overdue = false }: { item: AgendaItem; onPress: () => void; overdue?: boolean }) {
+function AgendaRow({ item, onPress, overdue = false, started }: { item: AgendaItem; onPress: () => void; overdue?: boolean; started?: boolean }) {
   const kind = EVENT_KIND_LABEL[item.kind] ?? EVENT_KIND_LABEL.OTHER;
   const companions = (Array.isArray(item.assignees) ? item.assignees : []).filter((person) => person.id !== item.assigneeId);
   const when = item.allDay ? 'ทั้งวัน' : thTime(item.at);
@@ -80,30 +80,38 @@ function AgendaRow({ item, onPress, overdue = false }: { item: AgendaItem; onPre
     `หลัก: ${item.assigneeId ? item.assigneeName ?? 'ผู้รับผิดชอบ' : 'ยังไม่ระบุ'}`,
     ...(item.kind !== 'TASK' && companions.length ? [`ร่วม: ${companions.map(person => person.name).join(', ')}`] : []),
   ].join(' · ');
+  // Today's court rows carry their next step inside the same tap target; `started` is only passed from the appointments card.
+  const action = started === undefined || item.kind !== 'COURT_DATE' ? null : started ? 'จดผลนัด' : 'เปิดแฟ้ม';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${kind.label} ${when} ${item.title}${item.caseRef ? ` · ${item.caseRef}` : ''} · ${people}`}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${kind.label} ${when} ${item.title}${item.caseRef ? ` · ${item.caseRef}` : ''}${item.location ? ` · ${item.location}` : ''} · ${people}${action ? ` · ${action}` : ''}`}
       onPress={onPress} style={({ pressed }) => [styles.agendaRow, pressed && { backgroundColor: colors.soft }]}>
-      <Text style={[styles.agendaTime, overdue && { color: colors.warn }]}>{when}</Text>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={styles.agendaTitle} numberOfLines={2}>{item.title}</Text>
-        {item.caseRef ? (
-          <Text style={styles.agendaCase} numberOfLines={1}>
-            {item.caseRef}
-            {item.caseTitle ? ` · ${item.caseTitle}` : ''}
-          </Text>
-        ) : null}
-        {item.location ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <MapPin size={12} color={colors.faint} />
-            <Text style={styles.agendaCase} numberOfLines={1}>{item.location}</Text>
-          </View>
-        ) : null}
-        <Text style={styles.agendaCase}>{people}</Text>
+      <View style={styles.agendaMain}>
+        <Text style={[styles.agendaTime, overdue && { color: colors.warn }]}>{when}</Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={styles.agendaTitle} numberOfLines={2}>{item.title}</Text>
+          {item.caseRef ? (
+            <Text style={styles.agendaCase} numberOfLines={1}>
+              {item.caseRef}
+              {item.caseTitle ? ` · ${item.caseTitle}` : ''}
+            </Text>
+          ) : null}
+          {item.location ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <MapPin size={12} color={colors.faint} />
+              <Text style={styles.agendaCase} numberOfLines={1}>{item.location}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.agendaCase}>{people}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
+          <Tag tone={kind.tone}>{kind.label}</Tag>
+          {action ? null : <ChevronRight size={18} color={colors.faint} />}
+        </View>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
-        <Tag tone={kind.tone}>{kind.label}</Tag>
-        <ChevronRight size={18} color={colors.faint} />
-      </View>
+      {action ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.agendaCta, started && styles.agendaCtaOn]}>
+        {started ? <NotebookPen size={18} color={colors.onInk} /> : null}
+        <Text maxFontSizeMultiplier={CHROME_MAX_SCALE} style={[styles.agendaCtaText, started && { color: colors.onInk }]}>{action}</Text>
+      </View> : null}
     </Pressable>
   );
 }
@@ -201,8 +209,9 @@ export default function MyDayScreen() {
   const leaveFlags = leaveFlagsForDate(leaves.data ?? [], today);
   const pendingActions = new Set([...(actions.data?.items ?? []).map(item => item.id), ...(reviews.data ?? []).map(task => `task:${task.id}`)]).size;
 
-  const openItem = (item: AgendaItem) => {
-    if (item.kind === 'COURT_DATE') router.push(`/court-day/${item.entityId}`);
+  const canRecord = ['OWNER', 'SENIOR_LAWYER', 'OFFICE_MANAGER', 'LAWYER'].includes(user?.firmRole ?? '');
+  const openItem = (item: AgendaItem, outcome = false) => {
+    if (item.kind === 'COURT_DATE') router.push(outcome ? `/court-day/${item.entityId}?phase=outcome` : `/court-day/${item.entityId}`);
     else if (item.kind !== 'TASK') router.push(`/event/${item.entityId}/team`);
     else router.push(`/task/new?id=${item.entityId}`);
   };
@@ -218,6 +227,18 @@ export default function MyDayScreen() {
     assigneeId: event.assigneeId, assigneeName: event.assignee ? `${event.assignee.firstName} ${event.assignee.lastName}` : null,
     assignees: (event.assignees ?? []).map((person) => ({ id: person.userId, name: `${person.user.firstName} ${person.user.lastName}` })),
   })).sort((a, b) => a.at.localeCompare(b.at)) : myDay.data?.todayItems.filter((item) => item.kind !== 'TASK') ?? [];
+  // A court row turns from "เปิดแฟ้ม" to "จดผลนัด" at its start time, so the clock advances to the next start.
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(useCallback(() => setNow(Date.now()), []));
+  const nextCourt = courtToday.reduce((next, item) => {
+    const start = Date.parse(item.at);
+    return item.kind === 'COURT_DATE' && start > now ? Math.min(next, start) : next;
+  }, Infinity);
+  useEffect(() => {
+    if (!Number.isFinite(nextCourt)) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(nextCourt - Date.now() + 250, 2_000_000_000));
+    return () => clearTimeout(timer);
+  }, [nextCourt, now]);
   const otherToday =
     myDay.data?.todayItems.filter((item) => item.kind === 'TASK') ?? [];
   const overdue = myDay.data?.overdue ?? [];
@@ -277,10 +298,7 @@ export default function MyDayScreen() {
       }
     >
       <Masthead safeTop title="วันนี้"
-        subtitle={<View style={{ gap: 2, marginTop: 2 }}>
-          <Text style={mastheadStyles.onInkMuted}>{thDateLong(new Date())}</Text>
-          <Text style={mastheadStyles.onInkMuted}>สวัสดี คุณ{user?.firstName ?? ''}{openCases ? ` · คดีเปิด ${openCases}` : ''}</Text>
-        </View>}
+        subtitle={<Text style={[mastheadStyles.onInkMuted, { marginTop: 2 }]}>{thDateLong(new Date())}{openCases ? ` · คดีเปิด ${openCases}` : ''}</Text>}
         actions={<>
           <Pressable accessibilityRole="button" accessibilityLabel="เมนูเพิ่มเติม" style={({ pressed }) => [mastheadStyles.roundButton, pressed && { opacity: 0.7 }]} onPress={() => router.push('/more')}>
             <LayoutGrid size={20} color={colors.onInk} />
@@ -301,22 +319,30 @@ export default function MyDayScreen() {
               </View>
             ) : pendingActions > 0 ? <View style={styles.bellDot} /> : null}
           </Pressable>
-        </>}>
-        {mine.data ? <View style={styles.dayRow}>
-          <Text style={[styles.dayLeft, { flex: 1 }]}>
-            {dueNow.length ? `เหลือ ${dueNow.length} เรื่อง` : 'งานครบกำหนดเคลียร์แล้ว'}
-            {lateCount ? <Text style={styles.dayLate}>{` · ด่วน ${lateCount}`}</Text> : null}
-          </Text>
-          {dayTotal > 0 ? <View style={{ alignItems: 'center' }}>
-            <ProgressRing value={doneToday} total={dayTotal} size={84} stroke={9} color={colors.accent} track="rgba(255,255,255,0.14)"
-              textColor={colors.onInk} label={`วันนี้เสร็จ ${doneToday} จาก ${dayTotal} เรื่อง`} />
-            <Text maxFontSizeMultiplier={CHROME_MAX_SCALE} style={styles.ringCaption}>เสร็จวันนี้</Text>
-          </View> : null}
-        </View> : null}
-      </Masthead>
+        </>} />
 
-      {/* The lifted card: every task queue one tap away, counts as badges. */}
-      <Card style={[liftedCard, { gap: spacing.md }]}>
+      {/* The lifted card: today's appointments come first, each row one target with its next step. */}
+      <Card style={[liftedCard, { gap: spacing.sm }]}>
+        <View style={styles.stripHead}>
+          <Text accessibilityRole="header" style={styles.stripTitle}>{owner ? 'นัดวันนี้ของสำนักงาน' : 'นัดวันนี้'}</Text>
+          {courtToday.length ? <Text style={styles.stripLinkText}>{`${courtToday.length} นัด`}</Text> : null}
+        </View>
+        {appointments.isError && <InlineError message={courtToday.length ? 'นัดวันนี้อาจยังไม่ล่าสุด' : 'โหลดนัดวันนี้ไม่สำเร็จ'} onRetry={() => appointments.refetch()} />}
+        {!(appointments.isError && courtToday.length === 0) && (courtToday.length === 0 ? (
+          appointments.isLoading ? <LoadingState inline label="กำลังโหลดนัดวันนี้…" /> : <EmptyState compact>วันนี้ไม่มีนัดหมาย</EmptyState>
+        ) : (
+          courtToday.map((item, index) => {
+            const started = canRecord && Date.parse(item.at) <= now;
+            return <View key={item.id}>
+              {index > 0 && <View style={styles.divider} />}
+              <AgendaRow item={item} started={started} onPress={() => openItem(item, item.kind === 'COURT_DATE' && started)} />
+            </View>;
+          })
+        ))}
+      </Card>
+
+      {/* Every task queue one tap away, counts as badges; today's progress is one line above them. */}
+      <Card style={{ gap: spacing.md, marginTop: spacing.md }}>
         <View style={styles.stripHead}>
           <Text accessibilityRole="header" style={styles.stripTitle}>{owner ? 'งานของฉันและทีม' : 'งานของฉัน'}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="ดูงานทั้งหมด" hitSlop={8} onPress={() => router.push('/(tabs)/tasks')}
@@ -325,6 +351,16 @@ export default function MyDayScreen() {
             <ChevronRight size={16} color={colors.muted} />
           </Pressable>
         </View>
+        {mine.data ? <View accessible accessibilityRole="progressbar" style={{ gap: spacing.xs }}
+          accessibilityLabel={`${dueNow.length ? `เหลือ ${dueNow.length} เรื่อง` : 'ไม่มีงานค้างวันนี้'}${lateCount ? ` ด่วน ${lateCount}` : ''}${dayTotal ? ` วันนี้เสร็จ ${doneToday} จาก ${dayTotal} เรื่อง` : ''}`}
+          accessibilityValue={dayTotal ? { min: 0, max: dayTotal, now: doneToday } : undefined}>
+          <Text style={styles.dayLeft}>
+            {dueNow.length ? `เหลือ ${dueNow.length} เรื่อง` : 'ไม่มีงานค้างวันนี้'}
+            {lateCount ? <Text style={styles.dayLate}>{` · ด่วน ${lateCount}`}</Text> : null}
+            {dayTotal ? <Text style={styles.stripLinkText}>{` · เสร็จวันนี้ ${doneToday}/${dayTotal}`}</Text> : null}
+          </Text>
+          {dayTotal ? <View style={styles.dayTrack}><View style={[styles.dayFill, { width: `${Math.round((doneToday / dayTotal) * 100)}%` }]} /></View> : null}
+        </View> : null}
         <View style={styles.strip}>
           {stripItems.map(item => <Pressable key={item.key} accessibilityRole="button"
             accessibilityLabel={item.count ? `${item.label} ${item.count} งาน` : item.label}
@@ -574,22 +610,6 @@ export default function MyDayScreen() {
         <Button variant="link" title="ดูงานทั้งหมด ›" onPress={() => router.push('/(tabs)/tasks')} />
       </Card>
 
-      <SectionLabel>{owner ? 'นัดวันนี้ของสำนักงาน' : 'นัดวันนี้'}</SectionLabel>
-      {appointments.isError && <InlineError style={courtToday.length ? { marginBottom: spacing.sm } : undefined}
-        message={courtToday.length ? 'นัดวันนี้อาจยังไม่ล่าสุด' : 'โหลดนัดวันนี้ไม่สำเร็จ'} onRetry={() => appointments.refetch()} />}
-      {!(appointments.isError && courtToday.length === 0) && <Card style={{ paddingVertical: spacing.xs }}>
-        {courtToday.length === 0 ? (
-          appointments.isLoading ? <LoadingState inline label="กำลังโหลดนัดวันนี้…" /> : <EmptyState compact>วันนี้ไม่มีนัดหมาย</EmptyState>
-        ) : (
-          courtToday.map((item, index) => (
-            <View key={item.id}>
-              {index > 0 && <View style={styles.divider} />}
-              <AgendaRow item={item} onPress={() => openItem(item)} />
-            </View>
-          ))
-        )}
-      </Card>}
-
       {/* A failed claims load is reported once, in the decision queue above. */}
       {canClaim && !claims.isError && <>
         <SectionLabel>ชุดเบิกที่ต้องจัดการ</SectionLabel>
@@ -635,10 +655,10 @@ const styles = StyleSheet.create({
   stripTile: { width: 52, height: 52, borderRadius: radius.xl, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   stripTileOn: { backgroundColor: colors.accentSoft },
   stripTileUrgent: { backgroundColor: colors.warnSoft },
-  dayRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 2 },
-  dayLeft: { ...typeScale.section, color: colors.onInk },
-  dayLate: { color: colors.accent, fontWeight: '700' },
-  ringCaption: { fontSize: 12, lineHeight: 18, color: colors.onInkMuted, marginTop: 2 },
+  dayLeft: { color: colors.ink, fontWeight: '600', fontSize: 15, lineHeight: 22 },
+  dayLate: { color: colors.warn, fontWeight: '700' },
+  dayTrack: { height: 6, borderRadius: radius.full, backgroundColor: colors.soft, overflow: 'hidden' },
+  dayFill: { height: 6, borderRadius: radius.full, backgroundColor: colors.accent },
   nextSection: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: spacing.xl, marginBottom: spacing.md },
   nextSectionTitle: { ...typeScale.title, color: colors.ink },
   nextCard: { gap: spacing.sm },
@@ -721,13 +741,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shortcutLabel: { fontSize: 11, color: colors.muted, fontWeight: '600' },
-  agendaRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'flex-start',
-    paddingVertical: spacing.md,
-    minHeight: 56,
-  },
+  agendaRow: { gap: spacing.sm, paddingVertical: spacing.md, minHeight: 56 },
+  agendaMain: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  // Full-width next step under a court row's details: navy once the hearing has started, quiet before.
+  agendaCta: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    paddingHorizontal: spacing.lg, borderRadius: radius.action, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+  agendaCtaOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  agendaCtaText: { color: colors.ink, fontWeight: '700', fontSize: 15 },
   agendaTime: {
     fontWeight: '700',
     color: colors.ink,

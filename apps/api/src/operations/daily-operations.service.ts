@@ -1,8 +1,9 @@
+import { firmTaskScope } from '../common/firm-refs';
 import { canCompleteFromLine, lineActions } from '../notifications/line-actions';
 import { taskAppRoute } from '../notifications/app-route';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AssigneeLoad, AssignmentType, AuthUser, buildWorkSummary, FirmRole, hasFirmCapability, MemberWorkSummary, PersonWorkload, TaskSize, TaskStatus, TaskWorkType, TeamRadar, taskPoints, dailyUpdateParts, personalStandard, STANDARD_HISTORY_WEEKS } from '@lawfirm/shared';
-import { NotificationCategory, Prisma } from '../generated/prisma';
+import { NotificationCategory } from '../generated/prisma';
 import { reviewQueueOrder, reviewQueueWhere } from '../tasks/review-queue';
 import { PrismaService } from '../prisma/prisma.module';
 import { TasksService } from '../tasks/tasks.service';
@@ -27,17 +28,7 @@ function taskDay(t: { scheduledFor: Date | null; dueDate: Date | null }) {
   return t.scheduledFor ? t.scheduledFor.toISOString().slice(0, 10) : t.dueDate ? bangkokDayKey(t.dueDate) : null;
 }
 
-/** Explicit tenancy for new tasks; ambiguous legacy personal work stays off the firm board. */
-export function dailyTaskScope(firmId: string): Prisma.TaskWhereInput {
-  return { OR: [
-    { firmId, OR: [{ caseId: null }, { case: { firmId, deletedAt: null } }] },
-    { firmId: null, case: { firmId, deletedAt: null } },
-    { firmId: null, caseId: null, intake: { firmId } },
-    { firmId: null, caseId: null, intakeId: null, createdBy: { firmMembers: {
-      some: { firmId }, every: { firmId },
-    } } },
-  ] };
-}
+export const dailyTaskScope = firmTaskScope;
 
 @Injectable()
 export class DailyOperationsService {

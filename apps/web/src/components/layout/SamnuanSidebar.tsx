@@ -41,11 +41,11 @@ const NAV_GROUPS = [
 ] as const;
 
 const NAV_ITEMS = [
+  { href: '/my-day', labelKey: 'dashboard' as const, icon: LayoutDashboard, group: 'work', children: [] as const },
   { href: '/operations', labelKey: 'operations' as const, icon: Gauge, group: 'work', children: [] as const },
   { href: '/coaching', labelKey: 'teamCoaching' as const, icon: HeartHandshake, capability: 'runOperations' as const, group: 'work', children: [] as const },
   { href: '/coaching/mine', labelKey: 'myCoaching' as const, icon: MessageCircleHeart, group: 'work', children: [] as const },
   { href: '/brief', labelKey: 'dailyBrief' as const, icon: Sunrise, capability: 'viewAllCases' as const, group: 'work', children: [] as const },
-  { href: '/dashboard', labelKey: 'dashboard' as const, icon: LayoutDashboard, group: 'work', children: [] as const },
   { href: '/todos', labelKey: 'todos' as const, icon: ListTodo, group: 'work', children: [] as const },
   {
     href: '/cases',
@@ -104,8 +104,7 @@ export function SamnuanSidebar({ user, mobileOpen = false, onMobileClose }: Samn
   ]);
   const filtered = links.filter(
     (item) => (item.href !== '/import' || user.firmRole !== 'EXTERNAL')
-      && (!item.capability || hasFirmCapability(user.firmRole, item.capability))
-      && !(item.href === '/dashboard' && hasFirmCapability(user.firmRole, 'runOperations')),
+      && (!item.capability || hasFirmCapability(user.firmRole, item.capability)),
   );
 
   return (
@@ -220,6 +219,7 @@ function NavItemRow({
   // Office settings pages (/admin/*) are reached from Settings, so they
   // light up that entry rather than none.
   const active =
+    (item.href === '/my-day' && (pathname === '/dashboard' || pathname.startsWith('/court-day/'))) ||
     (item.href === '/coaching' ? pathname === item.href : isRouteActive(item.href)) ||
     (item.href === '/cases' && pathname.startsWith('/intake')) ||
     (item.href === '/settings' && pathname.startsWith('/admin/'));

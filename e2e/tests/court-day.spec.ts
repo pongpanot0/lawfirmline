@@ -10,7 +10,9 @@ async function fillNextAppointment(page: Page, label: string, value: string) {
   const [year, month, day] = date.split('-');
   const field = page.getByRole('group', { name: label, exact: true });
   await field.getByLabel('วัน', { exact: true }).fill(String(Number(day)));
-  await field.getByLabel('เดือน', { exact: true }).selectOption(String(Number(month)));
+  await field.getByRole('combobox', { name: 'เดือน' }).click();
+  const monthName = new Intl.DateTimeFormat('th-TH', { month: 'long', timeZone: 'UTC' }).format(new Date(date));
+  await page.getByRole('option', { name: monthName, exact: true }).click();
   await field.getByLabel('ปี พ.ศ.', { exact: true }).fill(String(Number(year) + 543));
   await field.getByLabel('เวลา', { exact: true }).fill(time);
 }
@@ -91,7 +93,8 @@ async function fixture(request: APIRequestContext) {
         },
       },
     });
-    const origin = `http://${auth.user.firmSlug}.localhost:3005`;
+    const web = new URL(process.env.E2E_WEB_URL ?? 'http://localhost:3005');
+    const origin = `${web.protocol}//${auth.user.firmSlug}.localhost:${web.port}`;
     return {
       ...data,
       auth,
@@ -134,13 +137,10 @@ test('court day: prepare from My Day → download → record → follow-up + dra
   page.on('pageerror', (err) => errors.push(err.message));
   try {
     await f.open(page);
-    // The event also appears in the Action Center's acknowledgement queue with
-    // the same title, so scope to the court-day panel's own link by href.
-    await page
-      .locator('main')
-      .locator(`a[href^="/court-day/"]`)
-      .filter({ hasText: `นัดศาล ${f.tag}` })
-      .click();
+    await page.locator('main li').filter({ hasText: `นัดศาล ${f.tag}` })
+      .getByRole('link', { name: 'บันทึกผลนัด' }).click();
+    await expect(page.getByRole('textbox', { name: 'ผลนัดที่เกิดขึ้นจริง' })).toBeVisible();
+    await page.getByRole('button', { name: 'เตรียมแฟ้ม', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       `นัดศาล ${f.tag}`,
     );
@@ -212,7 +212,9 @@ test('court day: prepare from My Day → download → record → follow-up + dra
       })
       .click();
     const file = await downloaded;
-    expect(await readFile((await file.path())!, 'utf8')).toContain(
+    const savedPath = testInfo.outputPath('court-preparation.txt');
+    await file.saveAs(savedPath);
+    expect(await readFile(savedPath, 'utf8')).toContain(
       'document v1',
     );
     await page.screenshot({
@@ -552,7 +554,7 @@ for (const width of [320, 375, 414, 768, 1440]) {
         await f.open(page, `/court-day/${f.event.id}`, locale);
         await expect(page.getByTestId('court-day')).toBeVisible();
         for (const stage of [0, 1, 2]) {
-          // The stepper is read-only; the footer's primary button moves forward.
+          // Exercise the footer path as well as the direct links on My Day.
           if (stage > 0) {
             const th = locale === 'th';
             const next =
@@ -585,7 +587,7 @@ for (const width of [320, 375, 414, 768, 1440]) {
               );
             await fillNextAppointment(page,
               th ? 'วันและเวลานัดครั้งหน้า' : 'Next appointment date and time',
-              '2027-01-20T09:00');
+              `${new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)}T09:00`);
           }
           await expect(page.locator('[aria-current="step"]')).toContainText(
             `${stage + 1}`,
@@ -705,14 +707,11 @@ test('court day restores unsaved navigation drafts and clears them on logout', a
         ),
       )
       .toBe(true);
-    await page.getByRole('link', { name: 'กลับไปวันของฉัน', exact: true }).click();
-    // The event also appears in the Action Center's acknowledgement queue with
-    // the same title, so scope to the court-day panel's own link by href.
-    await page
-      .locator('main')
-      .locator(`a[href^="/court-day/"]`)
-      .filter({ hasText: `นัดศาล ${f.tag}` })
-      .click();
+    await page.getByRole('link', { name: 'กลับไปงานวันนี้', exact: true }).click();
+    await page.locator('main li').filter({ hasText: `นัดศาล ${f.tag}` })
+      .getByRole('link', { name: 'บันทึกผลนัด' }).click();
+    await expect(page.getByRole('textbox', { name: 'ผลนัดที่เกิดขึ้นจริง' })).toBeVisible();
+    await page.getByRole('button', { name: 'เตรียมแฟ้ม', exact: true }).click();
     await expect(
       page.getByLabel('บันทึกเตรียมนัด', { exact: true }),
     ).toHaveValue('ร่างที่ยังไม่ส่งให้ทีม');
@@ -735,4 +734,41 @@ test('court day restores unsaved navigation drafts and clears them on logout', a
   } finally {
     await f.cleanup();
   }
+});
+
+test('My Day distinguishes matching hearings, preserves the day and opens the right step without writing', async ({ page, request }) => {
+  const f = await fixture(request);
+  try {
+    const sibling = await f.db.case.create({ data: {
+      firmId: f.auth.user.firmId, ownRef: f.tag + '-2', folderId: f.tag + '-2',
+      title: 'คดีที่สอง', leadLawyerId: f.auth.user.id,
+    } });
+    await f.db.calendarEvent.update({ where: { id: f.tomorrow.id }, data: { title: f.event.title, caseId: sibling.id } });
+    await f.db.calendarEvent.createMany({ data: [1, 2].map(n => ({
+      caseId: sibling.id, type: 'CLIENT_MEETING' as const, startAt: f.tomorrow.startAt,
+      title: 'ประชุม ' + n, reminderMinutes: [],
+    })) });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await f.open(page);
+    await expect(page.getByRole('heading', { name: 'นัดหมาย (4)' })).toBeVisible();
+    const main = page.locator('main');
+    await main.getByRole('tab', { name: /พรุ่งนี้/ }).click();
+    const other = main.getByRole('listitem').filter({ hasText: 'คดีที่สอง' }).filter({ hasText: f.event.title });
+    await other.getByRole('link', { name: 'เตรียมแฟ้ม' }).click();
+    await expect(page).toHaveURL(`${f.origin}/court-day/${f.tomorrow.id}`);
+    await expect(main.getByRole('button', { name: 'บันทึกผลนัด', exact: true })).toBeDisabled();
+    await page.goBack();
+    await expect(main.getByRole('tab', { name: /พรุ่งนี้/ })).toHaveAttribute('aria-selected', 'true');
+    await main.getByRole('tab', { name: /^วันนี้/ }).click();
+    await main.getByRole('link', { name: 'บันทึกผลนัด' }).click();
+    await expect(page).toHaveURL(`${f.origin}/court-day/${f.event.id}?step=outcome`);
+    await expect(main.locator('h1')).toBeInViewport();
+    const outcome = main.getByRole('textbox', { name: 'ผลนัดที่เกิดขึ้นจริง' });
+    await outcome.fill('ผลฉบับร่างเฉพาะคดีแรก');
+    await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage)
+      .some(key => key.startsWith('samnuan:court-draft:') && sessionStorage[key].includes('ผลฉบับร่างเฉพาะคดีแรก')))).toBe(true);
+    await page.reload();
+    await expect(outcome).toHaveValue('ผลฉบับร่างเฉพาะคดีแรก');
+    expect(await f.db.courtDay.count({ where: { eventId: { in: [f.event.id, f.tomorrow.id] } } })).toBe(0);
+  } finally { await f.cleanup(); }
 });

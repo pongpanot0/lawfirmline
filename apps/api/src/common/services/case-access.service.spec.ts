@@ -1,3 +1,4 @@
+import { firmTaskScope } from '../firm-refs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { FirmRole } from '@lawfirm/shared';
 import { CaseAccessService } from './case-access.service';
@@ -109,13 +110,30 @@ describe('CaseAccessService', () => {
     });
   });
 
+  describe('task attachment visibility', () => {
+    it('keeps even owners inside the task tenant, including legacy tasks', () => {
+      const user = { id: 'owner', firmId: 'office', firmRole: FirmRole.OWNER } as any;
+      expect(service.getTaskAccessFilterForUser(user)).toEqual(firmTaskScope('office'));
+    });
+
+    it('checks task visibility inside the office before including reviewers and observers', () => {
+      const user = { id: 'staff', firmId: 'office', firmRole: FirmRole.ASSISTANT } as any;
+      expect(service.getTaskAccessFilterForUser(user)).toEqual({ AND: [
+        firmTaskScope('office'),
+        { OR: expect.arrayContaining([{ caseId: null, OR: expect.arrayContaining([
+          { reviewerId: 'staff' }, { observers: { some: { userId: 'staff' } } },
+        ]) }]) },
+      ] });
+    });
+
+    it('never includes external contacts in task file search', () => {
+      const user = { id: 'client', firmId: 'office', firmRole: FirmRole.EXTERNAL } as any;
+      expect(service.getTaskAccessFilterForUser(user)).toEqual({ id: '__external_has_no_task_access__' });
+    });
+  });
+
   describe('getTaskFilterForUser', () => {
-    const firmScope = {
-      OR: [
-        { case: { firmId: 'firm-1', deletedAt: null } },
-        { caseId: null, OR: [{ firmId: 'firm-1' }, { firmId: null, createdBy: { firmMembers: { some: { firmId: 'firm-1' } } } }] },
-      ],
-    };
+    const firmScope = firmTaskScope('firm-1');
 
     it('returns only the firm scope for OWNER', () => {
       const user = { id: 'u1', firmId: 'firm-1', firmRole: FirmRole.OWNER } as any;
