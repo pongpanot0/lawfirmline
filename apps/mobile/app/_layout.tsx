@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { AuthProvider, useAuth } from '@/api/auth';
 import { registerForPush } from '@/api/push';
 import { useScreenTracking } from '@/lib/analytics';
+import { hasSeenWalkthrough } from '@/lib/walkthrough';
 import { api } from '@/api/client';
 import { invalidateNotifications, useUnreadNotifications } from '@/api/hooks';
 import { PageFeedbackHost } from '@/components/feedback/PageFeedbackHost';
@@ -68,6 +69,23 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (!user && !inAuthGroup) router.replace('/(auth)/login');
     else if (user && !user.firmRole?.includes('EXTERNAL') && inAuthGroup) router.replace('/(tabs)');
   }, [ready, user, segments, router]);
+
+  const walkthroughCheck = useRef<Promise<boolean> | null>(null);
+  const eligible = ready && !!user && !user.firmRole?.includes('EXTERNAL') && segments[0] !== '(auth)';
+  const inWelcome = segments[0] === 'welcome';
+  useEffect(() => {
+    if (!eligible) return;
+    if (inWelcome) {
+      walkthroughCheck.current = Promise.resolve(true);
+      return;
+    }
+    let active = true;
+    walkthroughCheck.current ??= hasSeenWalkthrough().catch(() => true);
+    walkthroughCheck.current.then(seen => {
+      if (active && !seen) router.push('/welcome');
+    });
+    return () => { active = false; };
+  }, [eligible, inWelcome, router]);
 
   // Register the device for push once a session exists.
   useEffect(() => {
@@ -189,6 +207,7 @@ function AppStack() {
               }}
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+              <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
               <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
               <Stack.Screen name="(auth)/forgot-password" options={{ headerShown: false }} />
               <Stack.Screen name="account" options={{ title: 'บัญชีของฉัน' }} />
