@@ -45,6 +45,9 @@ export default function SettingsScreen() {
         <ActionRow title="ลบบัญชีและข้อมูล" detail="ส่งคำขอและติดตามสถานะ · ยังไม่ลบทันที" destructive onPress={() => router.push('/delete-account' as never)} />
       </View>
     </FormSection>
+    <FormSection title="วิธีใช้แอป">
+      <ActionRow title="ดูวิธีใช้แอปอีกครั้ง" detail="แนะนำหน้าหลักของแอปใน 4 หน้า" onPress={() => router.push('/welcome')} />
+    </FormSection>
     <FormSection title="ช่วยบอกต่อ Samnuan">
       <ActionRow title="ให้คะแนนแอป" detail={`เปิดหน้ารีวิวใน ${Platform.OS === 'ios' ? 'App Store' : 'Play Store'}`} onPress={rateApp} />
       <View style={{ borderTopWidth: 1, borderTopColor: colors.divider }}>
