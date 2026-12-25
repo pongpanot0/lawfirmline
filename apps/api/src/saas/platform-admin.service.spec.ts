@@ -145,6 +145,14 @@ describe('PlatformAdminService firm deletion', () => {
     expect(db.firm.delete).not.toHaveBeenCalled();
   });
 
+  it('blocks deletion of a firm that has recorded client money, even with no receipt', async () => {
+    db.firm.findUnique.mockResolvedValue({ ...firm, _count: { ...firm._count, clientMoneyEntries: 1 } });
+    await expect(service.deleteFirm(admin, firm.id, { confirmSlug: firm.slug })).rejects.toMatchObject({
+      response: { blockers: [{ code: 'HAS_CLIENT_MONEY', count: 1 }] }, status: 409,
+    });
+    expect(db.firm.delete).not.toHaveBeenCalled();
+  });
+
   it('cleans up storage after the database commits and logs the result even if a file fails', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const committed = jest.fn();
