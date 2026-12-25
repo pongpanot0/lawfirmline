@@ -33,7 +33,8 @@ export class ErrorCaptureFilter extends BaseExceptionFilter {
           stack: exception instanceof Error ? exception.stack : null,
           context: exception instanceof Error ? exception.constructor.name : null,
           method: req.method,
-          path: req.originalUrl?.split('?')[0],
+          // The calendar address is a password: anyone who reads it in a log can read the calendar.
+          path: req.originalUrl?.split('?')[0].replace(/(\/calendar-feed\/)[^/]+/i, '$1[redacted]'),
           statusCode: status,
           userId: req.user?.id,
           firmId: req.user?.firmId,
