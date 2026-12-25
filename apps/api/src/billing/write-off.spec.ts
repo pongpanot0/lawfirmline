@@ -8,11 +8,12 @@ import { unbilledExpenseWhere, unbilledTimeWhere } from './unbilled';
 const user = { id: 'user-1', firmId: 'firm-1', firmRole: FirmRole.OWNER } as AuthUser;
 
 describe('unbilled filters', () => {
-  it('exclude invoiced, non-billable and written-off rows', () => {
+  it('exclude invoiced, non-billable, client-paid and written-off rows', () => {
     expect(unbilledTimeWhere()).toEqual({ billable: true, invoiceId: null, writtenOffAt: null });
     expect(unbilledExpenseWhere()).toEqual({
       billable: true,
       invoiceId: null,
+      clientMoneyEntryId: null,
       writtenOffAt: null,
       status: { in: ['APPROVED', 'PAID'] },
     });

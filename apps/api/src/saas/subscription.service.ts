@@ -22,6 +22,7 @@ import { PrismaService } from '../prisma/prisma.module';
 import { TenantService } from './tenant.service';
 import { StripeService } from './stripe.service';
 import { EmailService } from '../notifications/email.service';
+import { ReferralService } from './referral.service';
 
 @Injectable()
 export class SubscriptionService {
@@ -33,6 +34,7 @@ export class SubscriptionService {
     private stripe: StripeService,
     private email: EmailService,
     private quota: PlanQuotaService,
+    private referrals: ReferralService,
   ) {}
 
   async getSummary(user: AuthUser): Promise<SubscriptionSummary> {
@@ -296,7 +298,11 @@ export class SubscriptionService {
         if (session.mode === 'payment') {
           if (session.payment_status === 'paid') {
             if (session.metadata?.addOn) await this.activateAddOn(session, new Date(event.created * 1000));
-            else await this.activatePrepaid(session);
+            else {
+              await this.activatePrepaid(session);
+              // Outside activatePrepaid: a retry must reach this even when the payment itself is already recorded.
+              if (session.client_reference_id) await this.referrals.settle(session.client_reference_id);
+            }
           }
           break;
         }
@@ -312,9 +318,10 @@ export class SubscriptionService {
       case 'invoice.paid':
       case 'invoice.payment_failed': {
         const invoice = event.data.object;
-        if (event.type === 'invoice.paid') await this.recordInvoice(invoice);
+        const paidFirmId = event.type === 'invoice.paid' ? await this.recordInvoice(invoice) : null;
         const sub = invoice.parent?.subscription_details?.subscription;
         if (sub) await this.syncSubscription(typeof sub === 'string' ? sub : sub.id);
+        if (paidFirmId) await this.referrals.settle(paidFirmId);
         break;
       }
     }
@@ -416,16 +423,18 @@ export class SubscriptionService {
       return;
     }
     if (await this.prisma.billingInvoice.findUnique({ where: { stripeInvoiceId: session.id }, select: { id: true } })) return;
-    const firm = await this.prisma.firm.findUnique({ where: { id: firmId } });
-    if (!firm) return;
-
-    const now = new Date();
-    const stillPaid = firm.subscriptionStatus === SubscriptionStatus.ACTIVE && firm.currentPeriodEnd && firm.currentPeriodEnd > now;
-    const periodStart = stillPaid ? firm.currentPeriodEnd! : now;
-    const periodEnd = new Date(periodStart);
-    periodEnd.setMonth(periodEnd.getMonth() + (billingPeriod === BillingPeriod.YEARLY ? 12 : 1));
 
     await this.prisma.$transaction(async (tx) => {
+      // Lock before reading the end date: a referral reward may be extending it at the same moment.
+      await tx.$queryRaw`SELECT "id" FROM "Firm" WHERE "id" = ${firmId} FOR UPDATE`;
+      const firm = await tx.firm.findUnique({ where: { id: firmId } });
+      if (!firm) return;
+      const now = new Date();
+      const stillPaid = firm.subscriptionStatus === SubscriptionStatus.ACTIVE && firm.currentPeriodEnd && firm.currentPeriodEnd > now;
+      const periodStart = stillPaid ? firm.currentPeriodEnd! : now;
+      const periodEnd = new Date(periodStart);
+      periodEnd.setMonth(periodEnd.getMonth() + (billingPeriod === BillingPeriod.YEARLY ? 12 : 1));
+
       await tx.billingInvoice.create({
         data: {
           firmId,
@@ -452,14 +461,14 @@ export class SubscriptionService {
   }
 
   /** One BillingInvoice row per paid Stripe invoice (the receipt list on the billing page). */
-  private async recordInvoice(invoice: Stripe.Invoice) {
+  private async recordInvoice(invoice: Stripe.Invoice): Promise<string | null> {
     const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
-    if (!customerId || !invoice.id) return;
+    if (!customerId || !invoice.id) return null;
     const firm = await this.prisma.firm.findUnique({ where: { stripeCustomerId: customerId }, select: { id: true, subscriptionPlan: true } });
-    if (!firm) return;
+    if (!firm) return null;
     const meta = invoice.parent?.subscription_details?.metadata ?? {};
     const plan = isPlan(meta.plan) ? meta.plan : (firm.subscriptionPlan as SubscriptionPlan | null);
-    if (!plan) return;
+    if (!plan) return null;
     const line = invoice.lines.data[0]?.period;
     const data = {
       status: 'PAID' as const,
@@ -482,6 +491,7 @@ export class SubscriptionService {
       },
       update: data,
     });
+    return firm.id;
   }
 }
 

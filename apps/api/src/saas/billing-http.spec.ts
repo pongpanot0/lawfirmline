@@ -16,6 +16,7 @@ import { InvitationService } from './invitation.service';
 import { BillingAddOnsController } from './billing-add-ons.controller';
 import { SaasController } from './saas.controller';
 import { StripeService } from './stripe.service';
+import { ReferralService } from './referral.service';
 import { SubscriptionService } from './subscription.service';
 import { TenantService } from './tenant.service';
 
@@ -69,6 +70,8 @@ describe('billing over HTTP', () => {
   const call = (path: string, init: RequestInit = {}) =>
     fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(init.headers ?? {}) } });
 
+  const referrals = { settle: jest.fn(), overview: jest.fn().mockResolvedValue({ code: 'ABCDEFGH', url: '', items: [] }) };
+
   beforeAll(async () => {
     const mod = await Test.createTestingModule({
       imports: [PassportModule],
@@ -77,6 +80,7 @@ describe('billing over HTTP', () => {
         JwtStrategy,
         { provide: SessionService, useValue: { isActive: async () => true } },
         SubscriptionService,
+        { provide: ReferralService, useValue: referrals },
         { provide: PlanQuotaService, useValue: new PlanQuotaService(prisma as any) },
         { provide: StripeService, useValue: stripe },
         { provide: ConfigService, useValue: config },
@@ -154,6 +158,12 @@ describe('billing over HTTP', () => {
     const res = await call('/billing/add-ons/checkout', { method: 'POST', body: JSON.stringify(body) });
     expect(res.status).toBe(400);
     expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it('only an owner sees the referral link, even on an expired plan', async () => {
+    expect((await call('/saas/billing/referral')).status).toBe(200);
+    firmRole = FirmRole.LAWYER;
+    expect((await call('/saas/billing/referral')).status).toBe(403);
   });
 
   it('non-owner is refused add-on checkout', async () => {

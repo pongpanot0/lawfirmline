@@ -141,10 +141,10 @@ model Referral {
 ```
 
 ```
-GET  /subscription/referral              -> { code, url, items: { firmName, status, createdAt, rewardedAt }[] }  // เจ้าของเท่านั้น
+GET  /saas/billing/referral              -> { code, url, items: { firmName, status, createdAt, rewardedAt }[] }  // เจ้าของเท่านั้น
 GET  /public/referrals/:code             -> { firmName }  // จำกัดความถี่ ไม่พบตอบ 404
-GET  /superadmin/referrals?status=PAID
-POST /superadmin/referrals/:id/approve | /reject
+GET  /platform/referrals?status=PAID     -> ReferralReviewRow[]
+POST /platform/referrals/:id/approve | /reject | /recheck   // recheck ทำรายการที่ค้างกลางทางให้จบ โดยค้นเครดิตเดิมใน Stripe ก่อน
 ```
 
 กันให้ซ้ำที่ฐานข้อมูลของเรา: จองด้วย `updateMany where <side>RewardAt null` ก่อน PromptPay เลื่อนวันใน transaction เดียวกัน บัตรเรียก Stripe หลังจอง พร้อม idempotency key `referral:<id>:<side>` แล้วเก็บเลขเครดิต ถ้า Stripe ปฏิเสธให้คืนการจองและโยน error เพื่อให้ webhook ลองใหม่ แถวที่จองแล้วแต่ไม่มีเลขเครดิตขึ้นในหน้าผู้ดูแลให้ตรวจ ไม่พึ่ง idempotency key อย่างเดียวเพราะมีอายุจำกัด

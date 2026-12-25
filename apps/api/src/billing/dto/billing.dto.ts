@@ -28,8 +28,10 @@ import {
   HOURS_MIN,
   MONEY_MAX,
   MONEY_MIN,
+  CLIENT_MONEY_METHODS,
+  ClientMoneyMethod,
 } from '@lawfirm/shared';
-import { PaymentMethod, TaxClass } from '../../generated/prisma';
+import { TaxClass } from '../../generated/prisma';
 
 /** Trim incoming strings so "   " does not pass @IsNotEmpty. */
 const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -455,8 +457,9 @@ export class RecordPaymentDto extends TemplateChoiceDto {
   amount!: number;
 
   @ValidateIf((_object, value) => value !== undefined)
-  @IsEnum(PaymentMethod)
-  method?: PaymentMethod;
+  // CLIENT_MONEY is set by the ledger only: picking it here would settle an invoice with money nobody deducted.
+  @IsIn(CLIENT_MONEY_METHODS)
+  method?: ClientMoneyMethod;
 
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)

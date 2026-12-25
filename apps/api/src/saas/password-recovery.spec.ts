@@ -8,7 +8,7 @@ import { EmailService } from '../notifications/email.service';
 describe('password recovery delivery', () => {
   const prisma = { user: { findUnique: jest.fn() }, passwordResetToken: { create: jest.fn() } };
   const email = { isConfigured: jest.fn(), getAppUrl: jest.fn(() => 'https://samnuan.example'), sendPasswordResetEmail: jest.fn() };
-  const service = new SaasAuthService(prisma as unknown as PrismaService, {} as TenantService, {} as CaseTypesService, {} as DeadlineRulesService, email as unknown as EmailService);
+  const service = new SaasAuthService(prisma as unknown as PrismaService, {} as TenantService, {} as CaseTypesService, {} as DeadlineRulesService, email as unknown as EmailService, {} as never);
   const originalEnv = process.env.NODE_ENV;
   beforeEach(() => {
     jest.clearAllMocks();

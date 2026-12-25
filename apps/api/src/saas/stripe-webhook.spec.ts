@@ -27,7 +27,8 @@ describe('Stripe webhook', () => {
   const planAddOn = { create: jest.fn(), findUnique: jest.fn() };
   const tx = {
     planAddOn,
-    firm: { update: jest.fn() },
+    $queryRaw: jest.fn(),
+    firm: { update: jest.fn(), findUnique: jest.fn() },
     subscription: { upsert: jest.fn() },
     auditLog: { create: jest.fn() },
     billingInvoice: { create: jest.fn() },
@@ -38,7 +39,10 @@ describe('Stripe webhook', () => {
     billingInvoice: { upsert: jest.fn(), findUnique: jest.fn() },
     $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
   };
-  const service = new SubscriptionService(prisma as any, {} as any, stripe, {} as any, {} as any);
+  // activatePrepaid reads the firm again under its row lock.
+  tx.firm.findUnique = prisma.firm.findUnique;
+  const referrals = { settle: jest.fn() };
+  const service = new SubscriptionService(prisma as any, {} as any, stripe, {} as any, {} as any, referrals as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -103,6 +107,7 @@ describe('Stripe webhook', () => {
       create: expect.objectContaining({ invoiceNumber: 'SAM-0001', amount: 29990, currency: 'THB', billingPeriod: 'YEARLY', hostedInvoiceUrl: 'https://invoice.stripe.com/i/x' }),
     }));
     expect(retrieve).toHaveBeenCalledWith('sub_1');
+    expect(referrals.settle).toHaveBeenCalledWith('firm-1');
   });
 
   it('an unpaid first checkout (incomplete) grants nothing', async () => {
@@ -151,6 +156,8 @@ describe('Stripe webhook', () => {
       const { body, header } = paid();
       await service.handleWebhook(body, header);
       expect(tx.firm.update).not.toHaveBeenCalled();
+      // The first delivery may have failed after the payment was saved, so the reward is still attempted.
+      expect(referrals.settle).toHaveBeenCalledWith('firm-1');
     });
 
     it('a session not yet paid (QR not scanned) grants nothing', async () => {
