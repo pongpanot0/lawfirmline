@@ -1,4 +1,5 @@
 import type { ClientMoneyMethod, ClientMoneySummary, ClientMoneyView } from '@lawfirm/shared';
+import type { CalendarFeedScope, CalendarFeedStatus, ReferralOverview, ReferralReviewRow, ReferralStatus } from '@lawfirm/shared';
 import type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem, IntakeDecision, POLICY_TYPES, ServiceMethod, TemplateLayout } from '@lawfirm/shared';
 import type { CustomFieldDefinitionDto, CustomFieldEntity, CustomFieldValue } from '@lawfirm/shared';
 import type { BillingUsage, AiCreditsEstimate, AddOnKind } from '@lawfirm/shared';
@@ -2185,7 +2186,10 @@ export const api = {
       body: JSON.stringify({ refreshToken }),
     }),
 
-  register: (data: Record<string, string>) =>
+  lookupReferral: (code: string) =>
+    request<{ firmName: string }>(`/public/referrals/${encodeURIComponent(code)}`, { token: '', refreshAuth: false }),
+
+  register: (data: { firmName: string; firstName: string; lastName: string; email: string; password: string; ref?: string }) =>
     request<import('@lawfirm/shared').LoginResponse>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -2211,6 +2215,8 @@ export const api = {
 
   getBillingHistory: (token: string) =>
     request<BillingInvoiceItem[]>('/saas/billing/history', { token }),
+
+  getReferralOverview: (token: string) => request<ReferralOverview>('/saas/billing/referral', { token }),
 
   /** Returns a Stripe Checkout URL; the browser goes there to pay. */
   checkout: (token: string, plan: string, billingPeriod?: 'MONTHLY' | 'YEARLY', paymentMethod: 'card' | 'promptpay' = 'card') =>
@@ -2588,6 +2594,14 @@ export const api = {
   getLawyers: (token: string) => request<UserItem[]>('/users/lawyers', { token }),
   getMembers: (token: string) => request<{ id: string; firstName: string; lastName: string }[]>('/users/members', { token }),
 
+  getCalendarFeed: (token: string) => request<CalendarFeedStatus>('/calendar/feed', { token }),
+  rotateCalendarFeed: (token: string, scope: CalendarFeedScope) =>
+    request<{ url: string; scope: CalendarFeedScope }>('/calendar/feed', {
+      method: 'POST', token, silent: true, body: JSON.stringify({ scope }),
+    }),
+  revokeCalendarFeed: (token: string) =>
+    request<void>('/calendar/feed', { method: 'DELETE', token, silent: true }),
+
   getAvailability: (token: string, data: { userIds: string[]; date: string; excludeEventId?: string }) =>
     request<AvailabilityResult>('/calendar/availability', { token, method: 'POST', body: JSON.stringify(data) }),
 
@@ -2815,6 +2829,12 @@ export const api = {
     request<{ deleted: boolean }>(`/deadline-rules/${id}`, { method: 'DELETE', token }),
 
   getPlatformOverview: (token: string) => request<PlatformOverview>('/platform/overview', { token }),
+  getPlatformReferrals: (token: string, status?: ReferralStatus) =>
+    request<ReferralReviewRow[]>(`/platform/referrals${status ? `?status=${status}` : ''}`, { token }),
+  reviewReferral: (token: string, id: string, action: 'approve' | 'reject' | 'recheck') =>
+    request<{ id: string; status?: 'APPROVED' | 'REJECTED' }>(`/platform/referrals/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST', token, silent: true,
+    }),
 
   getPlatformFirms: (token: string, q?: string) =>
     request<PlatformFirm[]>(`/platform/firms${q ? `?q=${encodeURIComponent(q)}` : ''}`, { token }),
