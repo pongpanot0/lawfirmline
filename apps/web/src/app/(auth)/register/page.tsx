@@ -83,7 +83,7 @@ function RegisterForm() {
       description={referrer ? '' : locale === 'th' ? 'เริ่มใช้ Samnuan เพื่อจัดการคดี นัดหมาย และงานของทีม' : 'Start using Samnuan to manage cases, appointments, and your team’s work.'}
     >
       {referrer && (
-        <div role="status" className="mb-5 mt-4 flex gap-2.5 rounded-lg bg-success/10 px-4 py-3 text-sm leading-relaxed text-success">
+        <div role="status" className="mb-5 mt-4 flex gap-2.5 rounded-lg bg-[#e6f3ec] px-4 py-3 text-sm leading-relaxed text-success">
           <UserRoundCheck className="mt-1 size-4 shrink-0" aria-hidden />
           <p className="min-w-0 [overflow-wrap:anywhere]">
             <b>{referrer.firmName}</b> แนะนำให้คุณใช้สำนวน{' '}

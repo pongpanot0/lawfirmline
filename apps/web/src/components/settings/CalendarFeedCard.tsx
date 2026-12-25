@@ -116,7 +116,7 @@ export function CalendarFeedCard() {
               {CALENDAR_FEED_SCOPES.map((value) => {
                 const locked = value === 'TEAM' && !feed.teamAllowed;
                 return (
-                  <label key={value} className={`flex min-h-20 items-center gap-3.5 rounded-lg border p-4 ${locked ? 'cursor-not-allowed bg-muted' : 'cursor-pointer'} ${scope === value ? 'border-primary bg-primary/10 ring-1 ring-inset ring-primary' : 'border-input'}`}>
+                  <label key={value} className={`flex min-h-20 items-center gap-3.5 rounded-lg border p-4 ${locked ? 'cursor-not-allowed bg-muted' : 'cursor-pointer'} ${scope === value ? 'border-primary bg-[#e9eef3] ring-1 ring-inset ring-primary' : 'border-input'}`}>
                     <input type="radio" name="calendar-scope" className="size-5 shrink-0 accent-primary" disabled={locked}
                       value={value} checked={scope === value} onChange={() => setScope(value)} />
                     <span><b className="whitespace-nowrap">{scopeLabels[value]}</b>
@@ -147,7 +147,7 @@ export function CalendarFeedCard() {
               <p>{feed.lastFetchedAt ? `ดึงข้อมูลล่าสุด ${formatDateTime(feed.lastFetchedAt)}` : 'ยังไม่มีปฏิทินดึงข้อมูล'}</p>
             </div>
           )}
-          <p className="mt-3 flex gap-2.5 rounded-lg bg-warning/10 p-3 text-sm leading-relaxed text-warning">
+          <p className="mt-3 flex gap-2.5 rounded-lg bg-[#fbf3e0] p-3 text-sm leading-relaxed text-warning">
             <TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden />
             {url ? 'เก็บลิงก์นี้ไว้กับตัว ใครมีลิงก์ก็เห็นวันนัดได้ และระบบจะแสดงลิงก์ครั้งนี้ครั้งเดียว' : 'ใครมีลิงก์ก็เห็นวันนัดได้ หากไม่ได้เก็บลิงก์ไว้ ให้สร้างลิงก์ใหม่'}
           </p>
