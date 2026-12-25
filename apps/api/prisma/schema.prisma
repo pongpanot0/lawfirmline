@@ -391,6 +391,8 @@ enum PaymentMethod {
   CHEQUE
   CASH
   OTHER
+  /// หักจากเงินรับฝาก ระบบตั้งให้เอง เลือกจากฟอร์มรับเงินไม่ได้
+  CLIENT_MONEY
 }
 
 enum LeaveStatus {
@@ -539,6 +541,12 @@ model Firm {
   planAddOns         PlanAddOn[]
   aiQuotaUses        AiQuotaUse[]
   storedObjects      StoredObject[]
+  /// รหัสชวนสำนักงานเพื่อน สร้างครั้งแรกที่เจ้าของเปิดหน้าแพ็กเกจ
+  referralCode       String?            @unique
+  referralsMade      Referral[]         @relation("ReferralReferrer")
+  referredBy         Referral?          @relation("ReferralReferred")
+  clientMoneyEntries ClientMoneyEntry[]
+  calendarFeeds      CalendarFeed[]
 }
 
 model FirmMember {
@@ -811,6 +819,10 @@ model User {
   heldPaperFiles             Case[]                       @relation("PaperFileHolder")
   paperFileMovementsHeld     PaperFileMovement[]          @relation("PaperFileMovementHolder")
   paperFileMovementsCreated  PaperFileMovement[]          @relation("PaperFileMovementCreator")
+  calendarFeeds         CalendarFeed[]
+  clientMoneyEntries    ClientMoneyEntry[]    @relation("ClientMoneyCreator")
+  clientMoneyVoids      ClientMoneyEntry[]    @relation("ClientMoneyVoider")
+  enforcementRecoveries EnforcementRecovery[]
 }
 
 enum LawyerLicenseType {
@@ -1197,6 +1209,10 @@ model Case {
   emailThreads           EmailThread[]             @relation("CaseEmailThreads")
   externalLinks          CaseExternalLink[]
 
+  clientMoneyEntries    ClientMoneyEntry[]
+  enforcement           Enforcement?
+  enforcementAssets     EnforcementAsset[]
+  enforcementRecoveries EnforcementRecovery[]
   @@unique([firmId, ownRef])
   @@unique([firmId, folderId])
   @@index([firmId])
@@ -1961,6 +1977,8 @@ model CalendarEvent {
   assignees          CalendarEventAssignee[]
   outlookChanges     CalendarEventOutlookChange[]
 
+  /// LINE ถามผลนัดนี้ไปแล้ว ถามครั้งเดียวต่อนัด
+  outcomeAskedAt DateTime?
   @@index([startAt])
   @@index([assigneeId])
 }
@@ -2151,6 +2169,9 @@ model Expense {
 
   invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
+  /// จ่ายจากเงินรับฝากของลูกความแล้ว จึงไม่รอเรียกเก็บอีก (ดู billing/unbilled.ts)
+  clientMoneyEntryId String?           @unique
+  clientMoneyEntry   ClientMoneyEntry? @relation(fields: [clientMoneyEntryId], references: [id], onDelete: SetNull)
   @@index([sourceEventId])
   @@index([claimId])
   @@index([paidFromAdvanceId])
@@ -2469,6 +2490,7 @@ model InvoicePayment {
   invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   recordedBy User    @relation("InvoicePaymentRecorder", fields: [recordedById], references: [id])
 
+  clientMoneyEntry ClientMoneyEntry?
   @@unique([firmId, createRequestId])
   @@index([invoiceId])
   @@index([firmId, receivedAt])
@@ -3731,5 +3753,167 @@ model CaseFeeMilestone {
   caseFee CaseFee @relation(fields: [caseFeeId], references: [id], onDelete: Cascade)
   invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   @@index([firmId, status])
+  @@index([caseId])
+}
+
+enum CalendarFeedScope {
+  MINE
+  TEAM
+}
+
+/// ลิงก์ปฏิทินอ่านอย่างเดียวของคนหนึ่งในสำนักงานหนึ่ง เก็บเฉพาะ hash ของ token
+model CalendarFeed {
+  id            String            @id @default(uuid())
+  userId        String
+  firmId        String
+  tokenHash     String            @unique
+  scope         CalendarFeedScope @default(MINE)
+  lastFetchedAt DateTime?
+  createdAt     DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firm Firm @relation(fields: [firmId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, firmId])
+}
+
+enum ReferralStatus {
+  SIGNED_UP
+  PAID
+  APPROVED
+  REJECTED
+}
+
+model Referral {
+  id               String         @id @default(uuid())
+  referrerFirmId   String
+  referredFirmId   String         @unique
+  status           ReferralStatus @default(SIGNED_UP)
+  paidAt           DateTime?
+  /// เวลาที่จองการให้สิทธิ์ ใช้กันการให้ซ้ำ
+  referredRewardAt DateTime?
+  referrerRewardAt DateTime?
+  /// เลขเครดิตใน Stripe กรณีจ่ายด้วยบัตร จองแล้วแต่ไม่มีเลข = ต้องตรวจ
+  referredCreditId String?
+  referrerCreditId String?
+  reviewedById     String?
+  reviewedAt       DateTime?
+  createdAt        DateTime       @default(now())
+
+  referrerFirm Firm @relation("ReferralReferrer", fields: [referrerFirmId], references: [id], onDelete: Cascade)
+  referredFirm Firm @relation("ReferralReferred", fields: [referredFirmId], references: [id], onDelete: Cascade)
+
+  @@index([referrerFirmId])
+  @@index([status])
+}
+
+enum ClientMoneyKind {
+  DEPOSIT
+  EXPENSE
+  INVOICE
+  REFUND
+}
+
+/// สมุดเงินรับฝากจากลูกความ รายคดี ยอดคงเหลือคำนวณจากแถวที่ไม่ถูกยกเลิก
+model ClientMoneyEntry {
+  id               String          @id @default(uuid())
+  firmId           String
+  caseId           String
+  kind             ClientMoneyKind
+  /// มากกว่า 0 เสมอ ทิศทางดูจาก kind
+  amount           Decimal         @db.Decimal(15, 2)
+  occurredAt       DateTime        @db.Date
+  method           PaymentMethod?
+  note             String?
+  invoicePaymentId String?         @unique
+  createRequestId  String
+  createdById      String
+  createdAt        DateTime        @default(now())
+  voidedAt         DateTime?
+  voidedById       String?
+  voidReason       String?
+
+  firm           Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  case           Case            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  invoicePayment InvoicePayment? @relation(fields: [invoicePaymentId], references: [id], onDelete: SetNull)
+  createdBy      User            @relation("ClientMoneyCreator", fields: [createdById], references: [id])
+  voidedBy       User?           @relation("ClientMoneyVoider", fields: [voidedById], references: [id], onDelete: SetNull)
+  expense        Expense?
+
+  @@unique([firmId, createRequestId])
+  @@index([caseId, occurredAt])
+}
+
+model Enforcement {
+  caseId        String    @id
+  decreeAt      DateTime? @db.Date
+  writAt        DateTime? @db.Date
+  officeFiledAt DateTime? @db.Date
+  officeName    String?
+  officeFileNo  String?
+  nextSearchAt  DateTime? @db.Date
+  searchEventId String?   @unique
+  updatedById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+}
+
+enum EnforcementAssetKind {
+  LAND
+  CONDO
+  VEHICLE
+  BANK_ACCOUNT
+  SALARY
+  SHARES
+  OTHER
+}
+
+enum EnforcementAssetStatus {
+  FOUND
+  REQUESTED
+  SEIZED
+  SOLD
+  RELEASED
+}
+
+model EnforcementAsset {
+  id              String                 @id @default(uuid())
+  caseId          String
+  kind            EnforcementAssetKind
+  description     String
+  estimatedValue  Decimal?               @db.Decimal(15, 2)
+  status          EnforcementAssetStatus @default(FOUND)
+  nextAt          DateTime?              @db.Date
+  calendarEventId String?                @unique
+  note            String?
+  createdById     String
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  case       Case                  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  recoveries EnforcementRecovery[]
+
+  @@index([caseId])
+}
+
+model EnforcementRecovery {
+  id          String    @id @default(uuid())
+  caseId      String
+  assetId     String?
+  amount      Decimal   @db.Decimal(15, 2)
+  receivedAt  DateTime  @db.Date
+  note        String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  voidedAt    DateTime?
+  voidedById  String?
+  voidReason  String?
+
+  case      Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  asset     EnforcementAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  createdBy User              @relation(fields: [createdById], references: [id])
+
   @@index([caseId])
 }

@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>สำนวน · วันนัดและการแนะนำสำนักงาน</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Trirong:wght@600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root { --paper:#f4f1ea; --surface:#fffdfa; --ink:#142e43; --muted:#52616b; --rule:#e2e0d8; --brass:#8b6d32; --ok:#227052; --okbg:#e6f3ec; --warn:#6b4f0b; --warnbg:#fbf3e0; --err:#a83232; --errbg:#fbeaea; }
+  body { font-family: "Noto Sans Thai", system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+  .display { font-family: "Trirong", "Noto Sans Thai", serif; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:44px; padding:0 1rem; border-radius:8px; font-weight:600; font-size:.95rem; }
+  .btn-primary { background: var(--ink); color: #fffdfa; }
+  .btn-ok { background: var(--ok); color: #fff; }
+  .btn-outline { border:1px solid #c9ccc6; background:#fff; color: var(--ink); }
+  .btn-ghost { color: var(--muted); }
+  .chip { display:inline-flex; align-items:center; gap:.4rem; padding:.45rem .9rem; border-radius:999px; background:#eeebe3; font-size:.85rem; }
+  .tab { padding: .9rem 1.1rem; font-weight:600; color: var(--muted); border-bottom: 3px solid transparent; white-space:nowrap; }
+  .tab.active { color: var(--ink); border-color: var(--ink); }
+  .count { margin-left:.4rem; padding:.1rem .55rem; border-radius:999px; background:#e7e4dc; font-size:.75rem; }
+  .count.alert { background: var(--errbg); color: var(--err); }
+  .label { font-size:.8rem; color: var(--muted); }
+  .field { margin-top:.25rem; width:100%; min-height:46px; border:1px solid #c9ccc6; border-radius:8px; background:#fff; padding:.55rem .8rem; }
+  .field.invalid { border:2px solid var(--err); background:#fffafa; }
+  .error { margin-top:.35rem; font-size:.85rem; color: var(--err); font-weight:600; }
+  .flabel { font-weight:600; }
+  .opt { border:1px solid #7d847e; background:#fff; color: var(--ink); }
+  .opt.on { border:2px solid var(--ink); background:#e9eef3; }
+  .lucide-i { width:1.1em; height:1.1em; display:inline-block; vertical-align:-.18em; stroke-width:2; }
+  .hint { margin-top:.3rem; font-size:.82rem; color: var(--muted); line-height:1.45; }
+  [data-scene] { display:none; }
+  [data-scene].show { display:block; }
+
+
+  .card { box-shadow:0 6px 20px rgba(20,46,67,.06) }
+  .menu-list>div { display:flex; align-items:center; min-height:44px }
+  .btn,.chip,.badge,.tab,nav a,button { white-space:nowrap }
+  .btn .lucide-i, .chip .lucide-i { flex:none }
+  .badge { display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .75rem; border-radius:999px; font-size:.875rem; font-weight:600 }
+  .good { background:var(--okbg);color:var(--ok) }
+  .warm { background:var(--warnbg);color:var(--warn) }
+  .choice { display:flex; align-items:center; gap:14px; min-height:80px; border-radius:8px; padding:12px 16px; border:1px solid #c9ccc6; background:white }
+  .choice:has(:checked) { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); background:#e9eef3 }
+  .choice input { accent-color:var(--ink); width:20px; height:20px }
+  .choice small { display:block; color:var(--muted); font-size:14px }
+  .notice { display:flex; align-items:baseline; gap:10px; font-size:14px; line-height:1.65; text-wrap:pretty }
+  .notice .lucide-i { flex:none; align-self:flex-start; margin-top:.22rem; font-size:16px }
+  .act { text-align:center; min-width:0 }
+  .act .btn { width:100% }
+  .act .hint { text-wrap:balance }
+  .url { color:#30495b; font-size:15px; min-width:0 }
+  .referrals li { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 0 }
+  .billing-side { background:#152e42; color:#bdd0de; font-size:15px; width:256px; flex-shrink:0; flex-direction:column }
+  .billing-side nav div { display:flex; align-items:center; gap:14px; padding:0 14px; min-height:44px }
+  .billing-side nav .lucide-i { font-size:17px }
+  .billing-side nav .current { border-left:4px solid var(--brass); background:white; color:var(--ink); font-weight:600; border-radius:8px; padding-left:10px }
+  .crest { display:grid; place-items:center; background:#051d2d; color:#fffdfa; width:40px; height:40px; border:1px solid var(--brass); border-radius:8px; font-size:26px }
+  .register label { display:block }
+  .register p,.card p { text-wrap:pretty }
+  @media(max-width:639px) {
+    .tab { padding:12px 10px; font-size:14px }
+    .url { font-size:13.5px; padding:.5rem .55rem }
+    .referrals li { font-size:14px }
+    .referrals .badge { font-size:12px; padding:.25rem .48rem; gap:.25rem }
+    .act .btn { padding:0 8px; font-size:14px }
+    .act .hint { font-size:12.5px }
+    .badge { font-size:13px }
+  }
+
+  /* One-to-one LINE chat */
+  .chat { background:#94b0d6; color:#172336; max-width:430px; margin:auto; font-size:15px; line-height:1.48 }
+  .chat.show { display:flex; min-height:100vh; flex-direction:column }
+  .statusbar,.chatbar,.composer,.talk,.reply,.quick { display:flex; align-items:center }
+  .statusbar { padding:9px 22px 3px 26px; gap:6px; font-size:15px }
+  .statusbar .lucide-i { stroke-width:2.6 }
+  .chatbar { height:58px; padding:0 6px; border-bottom:1px solid #20355612; font-size:19px }
+  .chatbar span,.composer>span { display:grid; place-items:center; height:44px; width:44px }
+  .chatbar strong { font-size:19px }
+  .chatbar span:first-child { font-size:24px }
+  .stream { flex:1; padding:14px 12px 20px; display:flex; flex-direction:column; gap:14px }
+  .day { align-self:center; background:#3b587d85; color:white; font-size:12px; padding:4px 14px; border-radius:16px }
+  .talk,.reply { align-items:flex-end; gap:6px }
+  .reply { justify-content:flex-end }
+  .avatar { flex:none; align-self:flex-start; width:35px; height:35px; display:grid; place-items:center; background:var(--ink); color:white; font-size:23px; border-radius:50%; border:1px solid #c4ae76 }
+  .bubble,.flexmsg { background:white; border-radius:17px; color:#19232e; box-shadow:0 2px 6px #17263912 }
+  .bubble { border-top-left-radius:5px; padding:10px 13px; max-width:261px; text-wrap:pretty }
+  .reply .bubble { background:#9aed7c; border-radius:17px 5px 17px 17px; max-width:285px }
+  .chat time { flex:none; color:#304967; font-size:10.5px; text-align:right; line-height:1.35; margin-bottom:2px }
+  .flexmsg { width:100%; min-width:0; padding:16px; border:1px solid #26364f14; box-shadow:0 3px 9px #102b4b14 }
+  .flexmsg h2 { font-size:18px; font-weight:700; letter-spacing:-.25px }
+  .flexmsg dl { display:grid; grid-template-columns:52px 1fr; row-gap:9px; margin:12px 0; font-size:14px }
+  .flexmsg dt { color:#627080 }
+  .flexmsg dd { font-weight:500 }
+  .excerpt { font-size:13.5px; padding:10px 12px; background:#f2f5f8; border-radius:8px; color:#425268; text-wrap:pretty; line-height:1.56 }
+  .flexmsg .actions { display:flex; gap:8px; margin-top:13px; align-items:start }
+  .flexmsg .act { flex:1 }
+  .chat .act .btn { font-size:15px; padding:0 7px; background:#f0f3f6; color:#263c55 }
+  .chat .act .btn.main { background:#087e4a; color:white }
+  .chat .act .hint { font-size:12px; color:#52616b; line-height:1.45 }
+  .quick { justify-content:center; gap:10px; margin-top:auto; padding-top:12px }
+  .quick .act { min-width:112px }
+  .quick .act .btn { background:white; color:#25558a; border-radius:999px; padding:0 18px; box-shadow:0 1px 4px #2b43631c }
+  .quick .act .hint { color:#213956 }
+  .composer { padding:8px 5px 16px; background:white; font-size:21px }
+  .composer .entry { height:40px; flex:1; background:#f2f3f5; display:flex; justify-content:flex-end; align-items:center; padding-right:10px; color:#68717d; border-radius:99px }
+  .photo { background:#776961; border-radius:14px; padding:17px 18px; width:256px; box-shadow:inset 0 0 20px #3c301d44 }
+  .paper { transform:rotate(-3deg); padding:21px 15px; background:#faf8f1; color:#34332d; font-size:10px; line-height:1.7; box-shadow:2px 4px 6px #20180855; font-family:"Trirong","Noto Sans Thai",serif }
+  .paper hr { border-color:#716758; margin:12px 0; opacity:.45 }
+  .paper footer { text-align:right; margin:24px 5px 0 }
+  .mini { width:138px; padding:9px; border-radius:8px }
+  .mini .paper { padding:11px 8px; font-size:5.4px }
+  .mini .paper hr { margin:6px 0 }
+  .mini .paper footer { margin:12px 3px 0 }
+  .compact .stream { gap:10px }
+</style>
+</head>
+<body>
+
+
+<section data-scene="line-photo-ask" class="chat ">
+  <div class="statusbar"><b class="mr-auto">10:14</b>{i:signal} {i:wifi} {i:battery-full}</div>
+  <header class="chatbar"><span>{i:chevron-left}</span><strong class="mr-auto">สำนวน</strong><span>{i:search}</span><span>{i:menu}</span></header>
+  <div class="stream">
+    <div class="day">วันนี้</div>
+    <div class="reply"><time>อ่านแล้ว<br>10:14</time><div class="photo" role="img" aria-label="รูปหมายนัดตัวอย่าง ศาลแพ่งธนบุรี"><div class="paper">
+<div class="text-right text-[.9em]">เอกสารตัวอย่าง</div>
+<h3 class="text-center text-[1.6em] mt-[.7em]">หมายนัด</h3>
+<p class="text-center text-[1.15em]">ศาลแพ่งธนบุรี</p>
+<hr>
+<p>คดีหมายเลขดำที่ ผบ 181/2569</p>
+<p>เรื่อง เรียกค่าสินไหมทดแทน</p>
+<p class="mt-[1.5em] indent-[2em]">นัดสืบพยานโจทก์วันที่ 19 มกราคม 2570 เวลา 9.00 นาฬิกา</p>
+<p class="mt-[.6em] indent-[2em]">ขอให้มาศาลตามวันและเวลาดังกล่าว</p>
+<footer>........................................<br>เจ้าหน้าที่ศาล</footer>
+</div></div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="bubble">ได้รูปแล้วครับ ให้อ่านวันนัดจากรูปนี้<span class="whitespace-nowrap">ไหมครับ (ใช้ 1 เครดิต AI)</span></div><time>10:14</time></div>
+<div class="quick"><div class="act"><button type="button" class="btn ">{i:scan-text} อ่านวันนัด</button><p class="hint">อ่านแล้วให้ตรวจก่อน</p></div><div class="act"><button type="button" class="btn btn-outline">ไม่ต้อง</button><p class="hint">ข้ามรูปนี้</p></div></div>
+  </div>
+  <footer class="composer"><span>{i:plus}</span><span>{i:camera}</span><span>{i:image}</span><div class="entry">{i:smile}</div><span>{i:mic}</span></footer>
+</section>
+
+<section data-scene="line-photo-confirm" class="chat compact">
+  <div class="statusbar"><b class="mr-auto">10:15</b>{i:signal} {i:wifi} {i:battery-full}</div>
+  <header class="chatbar"><span>{i:chevron-left}</span><strong class="mr-auto">สำนวน</strong><span>{i:search}</span><span>{i:menu}</span></header>
+  <div class="stream">
+    <div class="day">วันนี้</div>
+    <div class="reply"><time>อ่านแล้ว<br>10:14</time><div class="photo mini" role="img" aria-label="รูปหมายนัดตัวอย่าง ศาลแพ่งธนบุรี"><div class="paper">
+<div class="text-right text-[.9em]">เอกสารตัวอย่าง</div>
+<h3 class="text-center text-[1.6em] mt-[.7em]">หมายนัด</h3>
+<p class="text-center text-[1.15em]">ศาลแพ่งธนบุรี</p>
+<hr>
+<p>คดีหมายเลขดำที่ ผบ 181/2569</p>
+<p>เรื่อง เรียกค่าสินไหมทดแทน</p>
+<p class="mt-[1.5em] indent-[2em]">นัดสืบพยานโจทก์วันที่ 19 มกราคม 2570 เวลา 9.00 นาฬิกา</p>
+<p class="mt-[.6em] indent-[2em]">ขอให้มาศาลตามวันและเวลาดังกล่าว</p>
+<footer>........................................<br>เจ้าหน้าที่ศาล</footer>
+</div></div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="bubble">ได้รูปแล้วครับ ให้อ่านวันนัดจากรูปนี้<span class="whitespace-nowrap">ไหมครับ (ใช้ 1 เครดิต AI)</span></div><time>10:14</time></div>
+<div class="reply"><time>อ่านแล้ว<br>10:15</time><div class="bubble">อ่านวันนัด</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="flexmsg"><h2>ตรวจวันนัดก่อนบันทึก</h2>
+<dl><dt>ศาล</dt><dd>ศาลแพ่งธนบุรี</dd><dt>เลขคดี</dt><dd>ผบ 181/2569</dd><dt>คดี</dt><dd>เรียกค่าสินไหม คุณสมศักดิ์</dd><dt>นัด</dt><dd>สืบพยานโจทก์</dd><dt>วันเวลา</dt><dd>อังคาร 19 ม.ค. 2570 09:00 น.</dd></dl>
+<blockquote class="excerpt">ข้อความในรูป: “นัดสืบพยานโจทก์วันที่ <span class="whitespace-nowrap">19 มกราคม 2570</span> เวลา 9.00 นาฬิกา”</blockquote>
+<div class="actions"><div class="act"><button type="button" class="btn main">บันทึกนัด</button><p class="hint">เพิ่มในคดี</p></div><div class="act"><button type="button" class="btn btn-outline">แก้ไข</button><p class="hint">แก้ข้อมูล</p></div><div class="act"><button type="button" class="btn btn-outline">ไม่บันทึก</button><p class="hint">ทิ้งรายการ</p></div></div></div><time>10:15</time></div>
+
+  </div>
+  <footer class="composer"><span>{i:plus}</span><span>{i:camera}</span><span>{i:image}</span><div class="entry">{i:smile}</div><span>{i:mic}</span></footer>
+</section>
+
+<section data-scene="line-photo-saved" class="chat ">
+  <div class="statusbar"><b class="mr-auto">10:16</b>{i:signal} {i:wifi} {i:battery-full}</div>
+  <header class="chatbar"><span>{i:chevron-left}</span><strong class="mr-auto">สำนวน</strong><span>{i:search}</span><span>{i:menu}</span></header>
+  <div class="stream">
+    <div class="day">วันนี้</div>
+    <div class="reply"><time>อ่านแล้ว<br>10:15</time><div class="bubble">อ่านวันนัด</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="flexmsg"><h2>ตรวจวันนัดก่อนบันทึก</h2>
+<dl><dt>ศาล</dt><dd>ศาลแพ่งธนบุรี</dd><dt>เลขคดี</dt><dd>ผบ 181/2569</dd><dt>คดี</dt><dd>เรียกค่าสินไหม คุณสมศักดิ์</dd><dt>นัด</dt><dd>สืบพยานโจทก์</dd><dt>วันเวลา</dt><dd>อังคาร 19 ม.ค. 2570 09:00 น.</dd></dl>
+<blockquote class="excerpt">ข้อความในรูป: “นัดสืบพยานโจทก์วันที่ <span class="whitespace-nowrap">19 มกราคม 2570</span> เวลา 9.00 นาฬิกา”</blockquote>
+<div class="actions"><div class="act"><button type="button" class="btn main">บันทึกนัด</button><p class="hint">เพิ่มในคดี</p></div><div class="act"><button type="button" class="btn btn-outline">แก้ไข</button><p class="hint">แก้ข้อมูล</p></div><div class="act"><button type="button" class="btn btn-outline">ไม่บันทึก</button><p class="hint">ทิ้งรายการ</p></div></div></div><time>10:15</time></div>
+<div class="reply"><time>อ่านแล้ว<br>10:16</time><div class="bubble">บันทึกนัด</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="flexmsg"><p class="font-medium">บันทึกนัดแล้วครับ <span class="block">จะเตือนก่อนวันนัดตามที่ตั้งไว้</span></p><div class="mt-3 border-t pt-2"><div class="act"><button type="button" class="btn ">{i:external-link} เปิดนัดนี้</button><p class="hint">ดูรายละเอียดนัดในสำนวน</p></div></div></div><time>10:16</time></div>
+
+  </div>
+  <footer class="composer"><span>{i:plus}</span><span>{i:camera}</span><span>{i:image}</span><div class="entry">{i:smile}</div><span>{i:mic}</span></footer>
+</section>
+
+<section data-scene="line-result-ask" class="chat ">
+  <div class="statusbar"><b class="mr-auto">16:00</b>{i:signal} {i:wifi} {i:battery-full}</div>
+  <header class="chatbar"><span>{i:chevron-left}</span><strong class="mr-auto">สำนวน</strong><span>{i:search}</span><span>{i:menu}</span></header>
+  <div class="stream">
+    <div class="day">วันนี้</div>
+    <div class="talk"><span class="avatar display">ส</span><div class="bubble">วันนี้มีนัดสืบพยานโจทก์ เวลา 09:00 น. ที่ศาลแพ่งธนบุรีครับ</div><time>08:00</time></div>
+<div class="text-center text-[12px] text-white bg-[#3b587d85] py-1.5 rounded-md">ข้อความใหม่</div><div class="talk"><span class="avatar display">ส</span><div class="flexmsg"><h2>นัดวันนี้เป็นอย่างไรครับ</h2>
+<div class="my-3 border-y border-[#e2e6ea] py-3 space-y-1">
+<p class="font-semibold text-base">สืบพยานโจทก์</p><p>ศาลแพ่งธนบุรี ผบ 181/2569</p><p class="text-[#52616b]">{i:clock} 09:00 น.</p></div>
+<div class="actions"><div class="act"><button type="button" class="btn main">มีนัดต่อ</button><p class="hint">ระบุวันนัดใหม่</p></div><div class="act"><button type="button" class="btn btn-outline">ไม่มีนัดต่อ</button><p class="hint">กรอกแค่ผล</p></div><div class="act"><button type="button" class="btn btn-outline">ไว้ทีหลัง</button><p class="hint">ข้ามครั้งนี้</p></div></div></div><time>16:00</time></div>
+
+  </div>
+  <footer class="composer"><span>{i:plus}</span><span>{i:camera}</span><span>{i:image}</span><div class="entry">{i:smile}</div><span>{i:mic}</span></footer>
+</section>
+
+<section data-scene="line-result-confirm" class="chat compact">
+  <div class="statusbar"><b class="mr-auto">16:03</b>{i:signal} {i:wifi} {i:battery-full}</div>
+  <header class="chatbar"><span>{i:chevron-left}</span><strong class="mr-auto">สำนวน</strong><span>{i:search}</span><span>{i:menu}</span></header>
+  <div class="stream">
+    <div class="day">วันนี้</div>
+    <div class="reply"><time>อ่านแล้ว<br>16:01</time><div class="bubble">มีนัดต่อ</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="bubble">พิมพ์ผลนัดวันนี้สั้น ๆ ได้เลยครับ</div><time>16:01</time></div>
+<div class="reply"><time>อ่านแล้ว<br>16:01</time><div class="bubble">สืบพยานโจทก์ได้ 2 ปาก เลื่อนสืบต่อ</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="bubble">นัดครั้งต่อไปวันที่เท่าไรครับ</div><time>16:01</time></div>
+<div class="reply"><time>อ่านแล้ว<br>16:02</time><div class="bubble">16/2/2570</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="bubble">นัดกี่โมงครับ</div><time>16:02</time></div>
+<div class="reply"><time>อ่านแล้ว<br>16:02</time><div class="bubble">09:00</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="bubble">เลือกชนิดนัดถัดไปได้เลยครับ</div><time>16:02</time></div>
+<div class="reply"><time>อ่านแล้ว<br>16:03</time><div class="bubble">สืบพยาน</div></div>
+<div class="talk"><span class="avatar display">ส</span><div class="flexmsg"><h2>ตรวจก่อนบันทึกผลนัด</h2>
+<p class="text-sm text-[#52616b] mt-1">ศาลแพ่งธนบุรี ผบ 181/2569</p>
+<dl><dt>ผลนัด</dt><dd>สืบพยานโจทก์ได้ 2 ปาก เลื่อนสืบต่อ</dd><dt>นัดต่อ</dt><dd>สืบพยาน</dd><dt>วันเวลา</dt><dd>16 ก.พ. 2570 09:00 น.</dd></dl>
+<p class="excerpt">ระบบจะเพิ่มนัดถัดไปและ<span class="whitespace-nowrap">ร่างรายงานลูกความให้</span> <strong>ยังไม่ส่งถึงลูกความ</strong></p>
+<div class="actions"><div class="act"><button type="button" class="btn main">บันทึก</button><p class="hint">เก็บผลนัดในคดี</p></div><div class="act"><button type="button" class="btn btn-outline">แก้ไข</button><p class="hint">เปลี่ยนข้อมูล</p></div></div></div><time>16:03</time></div>
+
+  </div>
+  <footer class="composer"><span>{i:plus}</span><span>{i:camera}</span><span>{i:image}</span><div class="entry">{i:smile}</div><span>{i:mic}</span></footer>
+</section>
+
+<section data-scene="calendar-feed-off">
+<div class="flex min-h-screen">
+  <aside class="hidden w-60 shrink-0 bg-[#101d2a] text-[#f4f0e7] md:block">
+    <div class="flex h-16 items-center gap-3 border-b border-[#334657] px-4"><div class="grid h-9 w-9 place-items-center rounded bg-[#f4f0e7] font-bold text-[#142e43]">S</div><div><div class="display text-lg leading-none">Samnuan</div><div class="text-[11px] text-[#b1bec9]">จัดการเวิร์กโฟลว์และงานสำนักงาน</div></div></div>
+    <nav class="space-y-1 p-3 text-sm text-[#b1bec9] menu-list"><div class="px-3 py-2">ภาระงานทีม</div><div class="px-3 py-2">ศูนย์ปฏิบัติงาน</div><div class="px-3 py-2">งาน</div><div class="px-3 py-2">เรื่องและคดี</div><div class="px-3 py-2">ลูกค้า</div><div class="px-3 py-2">ตารางศาล</div><div class="px-3 py-2">เอกสาร</div><div class="px-3 py-2">ค่าใช้จ่าย</div><div class="rounded bg-[#243c50] px-3 py-2 text-white">ตั้งค่า</div></nav>
+  </aside>
+  <main class="min-w-0 flex-1">
+
+<div class="mx-auto max-w-6xl px-6 py-6 md:px-8 md:py-8">
+ <div class="text-sm text-[var(--muted)]">สำนักงานตัวอย่าง ก</div>
+ <h1 class="display text-[34px] mt-3">ตั้งค่า</h1>
+ <nav class="mt-3 flex border-b border-[var(--rule)]"><span class="tab">ทั่วไป</span><span class="tab">การแจ้งเตือน</span><span class="tab active" aria-current="page">การเชื่อมต่อ</span></nav>
+ <div class="mt-6 grid lg:grid-cols-2 gap-3 sm:gap-5"><article class="card flex items-center gap-3 px-4 py-4 sm:px-5">
+ <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg bg-[#e6f3ec] text-[#227052]">{i:message-circle}</span>
+ <div class="flex-1"><h2 class="font-bold">LINE</h2><p class="hint">รับแจ้งเตือนวันนัดในแชตส่วนตัว</p></div>
+ <span class="text-[var(--ok)] whitespace-nowrap font-semibold text-[13px]">{i:circle-check} เชื่อมแล้ว</span>
+</article>
+<article class="card flex items-center gap-3 px-4 py-4 sm:px-5">
+ <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg bg-[#e6eef7] text-[#2b5a8a]">{i:mail}</span>
+ <div class="flex-1"><h2 class="font-bold">Outlook</h2><p class="hint">ดึงอีเมลเข้าแฟ้มคดี</p></div>
+ <span class="text-[var(--ok)] whitespace-nowrap font-semibold text-[13px]">{i:circle-check} เชื่อมแล้ว</span>
+</article></div>
+ <article class="card mt-5 p-5 md:p-7">
+  <header class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold text-xl">{i:calendar-days} ปฏิทินในมือถือ</h2></header>
+  <p class="mt-1 text-[var(--muted)]">ดูวันนัดของสำนวนในปฏิทิน Google หรือ Apple ที่ใช้อยู่</p>
+  <fieldset class="mt-6"><legend class="flabel">เลือกนัดที่จะแสดง</legend>
+  <div class="grid gap-3 lg:grid-cols-2 mt-2">
+    <label class="choice"><input type="radio" name="scope" checked><span><b>นัดของฉัน</b><small>เฉพาะนัดที่คุณรับผิดชอบ</small></span></label>
+    <label class="choice"><input type="radio" name="scope"><span><b>นัดทั้งทีม</b><small>นัดในทุกคดีที่คุณเปิดดูได้</small></span></label>
+  </div></fieldset>
+  <div class="notice mt-4 text-[var(--muted)]">{i:lock-keyhole}<p>ในปฏิทินจะเห็นแค่ชนิดนัด ศาล เวลา และเลขคดี ไม่มีชื่อลูกความ</p></div>
+  <div class="mt-6 border-t border-[var(--rule)] pt-5 sm:flex sm:items-center sm:gap-4">
+    <button class="btn btn-primary w-full sm:w-auto">{i:link} สร้างลิงก์ปฏิทิน</button>
+    <p class="hint text-center sm:text-left">รับลิงก์สำหรับเพิ่มนัดที่เลือกในปฏิทิน</p>
+  </div>
+ </article>
+</div>
+</main>
+</div>
+</section>
+<section data-scene="calendar-feed-on">
+<div class="flex min-h-screen">
+  <aside class="hidden w-60 shrink-0 bg-[#101d2a] text-[#f4f0e7] md:block">
+    <div class="flex h-16 items-center gap-3 border-b border-[#334657] px-4"><div class="grid h-9 w-9 place-items-center rounded bg-[#f4f0e7] font-bold text-[#142e43]">S</div><div><div class="display text-lg leading-none">Samnuan</div><div class="text-[11px] text-[#b1bec9]">จัดการเวิร์กโฟลว์และงานสำนักงาน</div></div></div>
+    <nav class="space-y-1 p-3 text-sm text-[#b1bec9] menu-list"><div class="px-3 py-2">ภาระงานทีม</div><div class="px-3 py-2">ศูนย์ปฏิบัติงาน</div><div class="px-3 py-2">งาน</div><div class="px-3 py-2">เรื่องและคดี</div><div class="px-3 py-2">ลูกค้า</div><div class="px-3 py-2">ตารางศาล</div><div class="px-3 py-2">เอกสาร</div><div class="px-3 py-2">ค่าใช้จ่าย</div><div class="rounded bg-[#243c50] px-3 py-2 text-white">ตั้งค่า</div></nav>
+  </aside>
+  <main class="min-w-0 flex-1">
+
+<div class="mx-auto max-w-6xl px-6 py-6 md:px-8 md:py-8">
+ <div class="text-sm text-[var(--muted)]">สำนักงานตัวอย่าง ก</div>
+ <h1 class="display text-[34px] mt-3">ตั้งค่า</h1>
+ <nav class="mt-3 flex border-b border-[var(--rule)]"><span class="tab">ทั่วไป</span><span class="tab">การแจ้งเตือน</span><span class="tab active" aria-current="page">การเชื่อมต่อ</span></nav>
+ <div class="mt-6 grid lg:grid-cols-2 gap-3 sm:gap-5"><article class="card flex items-center gap-3 px-4 py-4 sm:px-5">
+ <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg bg-[#e6f3ec] text-[#227052]">{i:message-circle}</span>
+ <div class="flex-1"><h2 class="font-bold">LINE</h2><p class="hint">รับแจ้งเตือนวันนัดในแชตส่วนตัว</p></div>
+ <span class="text-[var(--ok)] whitespace-nowrap font-semibold text-[13px]">{i:circle-check} เชื่อมแล้ว</span>
+</article>
+<article class="card flex items-center gap-3 px-4 py-4 sm:px-5">
+ <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg bg-[#e6eef7] text-[#2b5a8a]">{i:mail}</span>
+ <div class="flex-1"><h2 class="font-bold">Outlook</h2><p class="hint">ดึงอีเมลเข้าแฟ้มคดี</p></div>
+ <span class="text-[var(--ok)] whitespace-nowrap font-semibold text-[13px]">{i:circle-check} เชื่อมแล้ว</span>
+</article></div>
+ <article class="card mt-5 p-5 md:p-7">
+  <header class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold text-xl">{i:calendar-days} ปฏิทินในมือถือ</h2><span class="chip badge good">{i:check} สร้างลิงก์แล้ว</span></header>
+  <p class="mt-1 text-[var(--muted)]">ดูวันนัดของสำนวนในปฏิทิน Google หรือ Apple ที่ใช้อยู่</p>
+  <label class="block mt-5"><span class="flabel">ลิงก์ปฏิทินของฉัน</span><input readonly class="field url" value="https://example.org/calendar-feed/demo.ics"></label>
+  <div class="notice warm rounded-lg px-3 py-3 mt-3">{i:triangle-alert}<p>เก็บลิงก์นี้ไว้กับตัว ใครมีลิงก์ก็เห็นวันนัดได้ และระบบจะแสดงลิงก์ครั้งนี้ครั้งเดียว</p></div>
+  <div class="mt-5 grid gap-3 sm:flex sm:flex-wrap sm:gap-4">
+    <div class="act"><button type="button" class="btn btn-primary">{i:calendar-plus} เพิ่มใน Google</button><p class="hint">เปิด Google Calendar เพื่อเพิ่มปฏิทิน</p></div>
+    <div class="act"><button type="button" class="btn btn-outline">{i:calendar-days} เปิดใน Apple</button><p class="hint">เปิดแอปปฏิทินเพื่อเพิ่มวันนัด</p></div>
+    <div class="act"><button type="button" class="btn btn-outline">{i:copy} คัดลอกลิงก์</button><p class="hint">นำไปวางในแอปปฏิทินอื่น</p></div>
+  </div>
+  <div class="notice mt-5 text-[var(--muted)]">{i:clock}<p>Google อาจอัปเดตช้าหลายชั่วโมง นัดด่วนให้ดูการแจ้งเตือนใน LINE</p></div>
+  <div class="mt-5 border-t border-[var(--rule)] pt-5 grid grid-cols-2 sm:flex gap-3 sm:gap-5">
+    <div class="act"><button type="button" class="btn btn-outline">{i:refresh-cw} สร้างลิงก์ใหม่</button><p class="hint">ลิงก์เดิมจะใช้ไม่ได้ทันที</p></div>
+    <div class="act"><button type="button" class="btn btn-ghost text-[var(--err)]">{i:unlink} ยกเลิกลิงก์</button><p class="hint">หยุดส่งนัดผ่านลิงก์นี้</p></div>
+  </div>
+ </article>
+</div>
+</main>
+</div>
+</section>
+<section data-scene="referral-card">
+<div class="flex min-h-screen">
+ <aside class="billing-side hidden md:flex">
+  <header class="flex items-center gap-3 p-5 border-b border-[#31495d]">
+    <span class="crest display">ส</span>
+    <div><div class="display text-[22px] leading-tight text-white">Samnuan<br>(สำนวน)</div><p class="text-xs text-[#a7bdce] mt-1">ระบบบริหารงานคดีความ</p></div>
+  </header>
+  <div class="p-3">
+    <button class="btn w-full bg-[#775b21] border border-[#a78339] text-white">{i:circle-plus} สร้างเรื่องคดีใหม่</button>
+    <p class="text-center mt-1 text-xs">เปิดแบบฟอร์มเพิ่มคดี</p>
+  </div>
+  <nav class="px-3">
+   <div>{i:layout-dashboard} ภาพรวม</div>
+<div>{i:gavel} คดี</div>
+<div>{i:inbox} เรื่องรับเข้า</div>
+<div>{i:calendar-days} ปฏิทิน</div>
+<div>{i:circle-check-big} งาน</div>
+   <p class="px-2 mt-5 mb-2 text-xs text-[#9eb5c7]">สำนักงาน</p>
+   <div>{i:receipt-text} ใบแจ้งหนี้ / ใบเสร็จ</div>
+<div>{i:banknote} ค่าใช้จ่าย</div>
+<div>{i:chart-no-axes-combined} รายงาน</div>
+<div>{i:users} ทีม</div>
+<div>{i:settings} ตั้งค่า</div>
+   <div class="current">{i:circle-user-round} บัญชี <span class="ml-auto text-[var(--brass)]">{i:dot}</span></div>
+  </nav>
+  <div class="mt-auto p-5 text-sm">{i:book-open} &nbsp;ช่วยเหลือและคู่มือ</div>
+  <div class="bg-[#0c2030] border-t border-[#31495d] flex items-center gap-3 px-5 py-4">
+   <span class="rounded-full grid place-items-center h-9 w-9 bg-[#775b21] text-white border border-[#eac988]">ตอ</span><div><b class="text-white">ทนาย ตัวอย่าง</b><p class="text-xs">เจ้าของสำนักงาน</p></div><span class="ml-auto">{i:chevrons-up-down}</span>
+  </div>
+ </aside>
+ <main class="flex-1 min-w-0">
+  <div class="bg-white border-b border-[var(--rule)] px-6 md:px-8 flex items-center gap-3 h-14 text-sm">
+   <div class="font-semibold flex items-center gap-2 text-[#49535c]">สำนักงาน {i:chevron-right} บัญชี {i:chevron-right} <b class="text-[var(--ink)]">แพ็กเกจ</b></div>
+   <div class="ml-auto hidden lg:flex gap-4 items-center text-[#56636e]"><span class="flex gap-2 items-center rounded-lg border border-[#89939e] px-3 h-11 w-64 bg-[#faf9f6]">{i:search} ค้นหาเลขคดี, ลูกความ (Cmd+K)</span>{i:bell} {i:circle-help}</div>
+  </div>
+  <div class="mx-auto max-w-6xl px-6 py-6 md:px-8">
+   <h1 class="display text-[34px] md:text-[40px]">แพ็กเกจ</h1>
+   <div class="card mt-5 flex items-center justify-between flex-wrap p-5 gap-3">
+    <div><h2 class="font-bold">สำนักงานตัวอย่าง ก</h2><p class="hint">แพ็กเกจปัจจุบัน · Team</p></div>
+    <span class="chip badge good">{i:circle-check} ใช้งานอยู่</span>
+   </div>
+   <article class="card mt-5 p-5 md:p-7">
+    <h2 class="font-bold text-xl">แนะนำสำนักงานเพื่อน</h2>
+    <p class="mt-2 text-[var(--muted)] max-w-3xl">เมื่อเพื่อนสมัครผ่านลิงก์นี้และจ่ายเงินครั้งแรก เพื่อนได้ใช้ฟรีเพิ่ม <span class="whitespace-nowrap">2 เดือน</span> และสำนักงานคุณได้ <span class="whitespace-nowrap">2 เดือน</span>หลังทีมงานตรวจแล้ว</p>
+    <div class="mt-5 grid gap-3 lg:grid-cols-[1fr_auto]">
+     <label class="min-w-0"><span class="flabel">ลิงก์แนะนำของสำนักงาน</span><input class="field url" readonly value="https://example.org/register?ref=DEMO"></label>
+     <div class="grid grid-cols-2 gap-3 lg:pt-7 lg:[&amp;_button]:h-[46px]">
+      <div class="act"><button type="button" class="btn btn-primary">{i:copy} คัดลอกลิงก์</button><p class="hint">นำไปวางในข้อความ</p></div>
+      <div class="act"><button type="button" class="btn btn-outline">{i:message-circle} ส่งทาง LINE</button><p class="hint">เลือกแชตก่อนส่ง</p></div>
+     </div>
+    </div>
+    <div class="mt-6 border-t border-[var(--rule)] pt-5">
+     <h3 class="font-bold text-lg">สำนักงานที่แนะนำ</h3>
+     <ul class="referrals mt-2 divide-y divide-[var(--rule)]">
+      <li><div class="flex items-center gap-3 font-medium"><span class="hidden sm:inline text-[var(--muted)]">{i:building-2}</span>สำนักงานตัวอย่าง ข</div><span class="chip badge bg-[#eeebe3] text-[var(--muted)]">{i:user-round-check} สมัครแล้ว ยังไม่จ่าย</span></li>
+<li><div class="flex items-center gap-3 font-medium"><span class="hidden sm:inline text-[var(--muted)]">{i:building-2}</span>สำนักงานตัวอย่าง ค</div><span class="chip badge warm">{i:clock} จ่ายแล้ว รอตรวจ</span></li>
+<li><div class="flex items-center gap-3 font-medium"><span class="hidden sm:inline text-[var(--muted)]">{i:building-2}</span>สำนักงานตัวอย่าง ง</div><span class="chip badge good">{i:check} ได้เพิ่ม 2 เดือนแล้ว</span></li>
+     </ul>
+    </div>
+   </article>
+  </div>
+ </main>
+</div>
+</section>
+<section data-scene="referral-register" class="register">
+ <main class="min-h-screen px-6 py-6 md:py-10">
+  <div class="mx-auto max-w-[512px]">
+   <div class="flex items-center justify-center gap-3 mb-6">
+    <span class="crest display">ส</span><span class="display text-2xl">Samnuan (สำนวน)</span>
+   </div>
+   <article class="card p-5 md:p-7">
+    <h1 class="display text-[30px]">สมัครใช้งาน</h1>
+    <div class="notice mt-4 bg-[var(--okbg)] text-[var(--ok)] rounded-lg px-4 py-3">{i:user-round-check}<p><b>สำนักงานตัวอย่าง ก</b> แนะนำให้คุณใช้สำนวน <span class="sm:block">จ่ายเงินครั้งแรกแล้วได้ใช้ฟรีเพิ่ม <b class="whitespace-nowrap">2 เดือน</b></span></p></div>
+    <form class="grid gap-4 mt-5" onsubmit="return false">
+     <label><span class="flabel">ชื่อสำนักงาน</span><input class="field" placeholder="เช่น สำนักงานตัวอย่าง ข"></label>
+     <label><span class="flabel">ชื่อและนามสกุล</span><input class="field" placeholder="ชื่อของคุณ" autocomplete="name"></label>
+     <label><span class="flabel">อีเมล</span><input type="email" class="field" placeholder="you@example.org" autocomplete="email"></label>
+     <label><span class="flabel">รหัสผ่าน</span><input type="password" class="field" autocomplete="new-password" placeholder="ตั้งรหัสผ่าน"></label>
+     <div class="mt-2"><div class="act"><button type="button" class="btn btn-primary">สมัครใช้งาน</button><p class="hint">สร้างบัญชีและสำนักงานของคุณ</p></div></div>
+    </form>
+    <div class="mt-4 pt-3 border-t border-[var(--rule)] text-center text-sm text-[var(--muted)]">มีบัญชีแล้วใช่ไหม <a class="inline-flex items-center h-11 px-1 text-[var(--ink)] underline font-semibold">เข้าสู่ระบบ</a></div>
+   </article>
+  </div>
+ </main>
+</section>
+<script>
+  document.querySelectorAll('[data-scene]').forEach(section=>{
+    section.innerHTML=section.innerHTML.replace(/\{i:([a-z0-9-]+)\}/g, '<i data-lucide="$1" class="lucide-i" aria-hidden="true"></i>');
+  });
+  lucide.createIcons();
+  const scenes=[...document.querySelectorAll('[data-scene]')];
+  const params=new URLSearchParams(location.search);
+  function showScene(){
+    const name=location.hash.slice(1)||params.get('scene');
+    const active=scenes.find(s=>s.dataset.scene===name)||scenes[0];
+    scenes.forEach(s=>s.classList.toggle('show',s===active));
+    document.title='สำนวน · '+active.dataset.scene;
+    window.scrollTo(0,0);
+  }
+  if(!params.has('embed')&&!params.has('scene')&&!location.hash){
+    const picker=document.createElement('select');
+    picker.setAttribute('aria-label','เลือกฉาก');
+    picker.className='fixed bottom-4 left-4 z-[100] h-11 rounded-lg border-2 border-[#142e43] bg-white px-3 py-2 text-sm font-semibold shadow-xl';
+    scenes.forEach(s=>picker.add(new Option(s.dataset.scene,s.dataset.scene)));
+    picker.onchange=()=>location.hash=picker.value;
+    document.body.appendChild(picker);
+  }
+  addEventListener('hashchange',showScene);
+  showScene();
+</script>
+</body>
+</html>
