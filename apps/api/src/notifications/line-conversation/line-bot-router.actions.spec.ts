@@ -11,9 +11,12 @@ describe('LineBotRouter — notification buttons and chat questions', () => {
   const auth = { resolve: jest.fn() } as any;
   const flow = () => ({ start: jest.fn(), handle: jest.fn(), handleImage: jest.fn() }) as any;
   const caseFlow = flow();
+  const photo = flow();
+  const expense = flow();
+  const result = { begin: jest.fn(), handle: jest.fn() } as any;
   const agenda = { getMyDay: jest.fn() } as any;
   const config = { get: jest.fn(() => 'https://app.example.com') } as any;
-  const store = { get: jest.fn(), start: jest.fn((s) => s), update: jest.fn((_id, patch) => ({ ...patch })), clear: jest.fn() } as any;
+  const store = { acceptPhoto: jest.fn(() => true), get: jest.fn(), start: jest.fn((s) => s), update: jest.fn((_id, patch) => ({ ...patch })), clear: jest.fn() } as any;
   const reviewFlow = { begin: jest.fn(), handle: jest.fn() } as any;
   const quickActions = { handle: jest.fn() } as any;
   const query = { caseQuery: jest.fn(), openTasks: jest.fn(), findCase: jest.fn() } as any;
@@ -29,11 +32,66 @@ describe('LineBotRouter — notification buttons and chat questions', () => {
     quickActions.handle.mockResolvedValue(null);
     query.caseQuery.mockImplementation((text: string) => /^คดี\s+(\S+)/.exec(text)?.[1] ?? null);
     router = new LineBotRouterService(
-      line, auth, store, caseFlow, flow(), flow(), flow(), flow(), agenda, config,
+      line, auth, store, caseFlow, flow(), flow(), expense, flow(), agenda, config,
       new FirmLinkService({ firm: { findUnique: async () => ({ slug: 'acme' }) } } as any, config),
       flow(), quickActions, query, reviewFlow, {} as any, {} as any,
-      {} as any,
+      {} as any, photo, result,
     );
+  });
+
+  it('only offers a linked private photo, without fetching the image', async () => {
+    await router.routeImage('L1', 'm', group);
+    expect(auth.resolve).not.toHaveBeenCalled();
+    auth.resolve.mockResolvedValueOnce(null);
+    await router.routeImage('L1', 'm', dm);
+    expect(photo.start).not.toHaveBeenCalled();
+    await router.routeImage('L1', 'm', dm);
+    expect(photo.start).toHaveBeenCalledWith(user, 'L1', 'm', dm);
+    expect(line.getMessageContent).not.toHaveBeenCalled();
+  });
+
+  it('keeps the latest photo when account lookups finish in reverse order', async () => {
+    let resolveFirst!: (user: unknown) => void;
+    auth.resolve.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }));
+    const first = router.routeImage('L1', 'first', dm);
+    await router.routeImage('L1', 'newest', dm);
+    resolveFirst(user);
+    await first;
+    expect(photo.start).toHaveBeenCalledTimes(1);
+    expect(photo.start).toHaveBeenCalledWith(user, 'L1', 'newest', dm);
+  });
+
+  it('leaves another flow alone and sends a pending receipt to the expense step', async () => {
+    store.get.mockReturnValue({ flowType: 'TASK', target: dm });
+    await router.routeImage('L1', 'm1', dm);
+    store.get.mockReturnValue({ flowType: 'EXPENSE', step: 'EXPENSE_RECEIPT', target: dm });
+    const image = { buffer: Buffer.from('receipt'), contentType: 'image/jpeg' };
+    line.getMessageContent.mockResolvedValue(image);
+    await router.routeImage('L1', 'm2', dm);
+    expect(expense.handleImage).toHaveBeenCalledWith(expect.anything(), image);
+    expect(photo.start).not.toHaveBeenCalled();
+    expect(line.getMessageContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('intercepts private court taps first, keeps group taps silent and protects an open flow', async () => {
+    await router.route('L1', 'court:next:e1', group, true);
+    expect(result.begin).not.toHaveBeenCalled();
+    await router.route('L1', 'court:next:e1', dm, true);
+    expect(result.begin).toHaveBeenCalledWith(user, 'L1', dm, 'next', 'e1');
+    store.get.mockReturnValue({ flowType: 'CASE', target: group });
+    await router.route('L1', 'court:done:e2', dm, true);
+    expect(result.begin).toHaveBeenCalledTimes(1);
+    expect(line.replyWithQuickReply).toHaveBeenCalledWith('rt', expect.stringContaining('ยกเลิก'), undefined);
+    expect(quickActions.handle).not.toHaveBeenCalled();
+    expect(store.start).not.toHaveBeenCalled();
+    expect(store.update).not.toHaveBeenCalled();
+    expect(store.clear).not.toHaveBeenCalled();
+  });
+
+  it.each(['photo:save:m:old', 'court:save:e:old'])('expired %s never reaches AI or quick actions', async data => {
+    await router.route('L1', data, dm, true);
+    expect(line.replyWithQuickReply).toHaveBeenCalledWith('rt', expect.stringContaining('หมดเวลา'), undefined);
+    expect(quickActions.handle).not.toHaveBeenCalled();
   });
 
   it('a button postback is answered by the action service and never reaches a flow', async () => {

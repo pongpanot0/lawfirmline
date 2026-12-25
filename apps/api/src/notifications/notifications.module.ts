@@ -26,6 +26,8 @@ import { LineCaseFlowService } from './line-conversation/flows/line-case-flow.se
 import { LineTaskFlowService } from './line-conversation/flows/line-task-flow.service';
 import { LineTaskReviewFlowService } from './line-conversation/flows/line-task-review-flow.service';
 import { LineTodoFlowService } from './line-conversation/flows/line-todo-flow.service';
+import { LineDatePhotoFlowService } from './line-conversation/flows/line-date-photo-flow.service';
+import { LineCourtResultFlowService } from './line-conversation/flows/line-court-result-flow.service';
 import { LineExpenseFlowService } from './line-conversation/flows/line-expense-flow.service';
 import { LineAdvanceFlowService } from './line-conversation/flows/line-advance-flow.service';
 import { LineLeaveFlowService } from './line-conversation/flows/line-leave-flow.service';
@@ -82,6 +84,8 @@ import { SecretaryModule } from '../secretary/secretary.module';
     LineTodoFlowService,
     LineTaskReviewFlowService,
     LineExpenseFlowService,
+    LineDatePhotoFlowService,
+    LineCourtResultFlowService,
     LineAdvanceFlowService,
     LineLeaveFlowService,
     LeaveService,

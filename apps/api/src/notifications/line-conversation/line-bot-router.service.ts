@@ -8,6 +8,8 @@ import { AgendaService } from '../../agenda/agenda.service';
 import { LineMessagingService } from '../line-messaging.service';
 import { LineAuthContextService } from './line-auth-context.service';
 import { LineConversationStoreService } from './line-conversation-store.service';
+import { LineCourtResultFlowService } from './flows/line-court-result-flow.service';
+import { LineDatePhotoFlowService } from './flows/line-date-photo-flow.service';
 import { LineCaseFlowService } from './flows/line-case-flow.service';
 import { LineTaskFlowService } from './flows/line-task-flow.service';
 import { LineTodoFlowService } from './flows/line-todo-flow.service';
@@ -49,6 +51,8 @@ export function chatKey(target: ConversationTarget): string {
 export class LineBotRouterService {
   private readonly logger = new Logger(LineBotRouterService.name);
 
+  private readonly pendingPhotos = new Map<string, string>();
+
   constructor(
     private line: LineMessagingService,
     private auth: LineAuthContextService,
@@ -68,6 +72,8 @@ export class LineBotRouterService {
     private secretary: SecretaryChatService,
     private aiWrite: LineAiWriteService,
     private feedback: AppFeedbackService,
+    private photoFlow: LineDatePhotoFlowService,
+    private resultFlow: LineCourtResultFlowService,
   ) {}
 
   async route(
@@ -89,6 +95,29 @@ export class LineBotRouterService {
       if (existing) this.store.clear(lineUserId);
       await this.replyUnlinked(lineUserId, target);
       return;
+    }
+
+    // These buttons belong exclusively to the linked private chat. Never
+    // pass a stale tap to quick actions, another flow or the AI secretary.
+    if (text.startsWith('court:') || text.startsWith('photo:')) {
+      if (target.sourceType !== 'user') return;
+      const active = this.store.get(lineUserId);
+      const open = /^court:(next|done|later):([^:]+)$/.exec(text);
+      if (open) {
+        if (active?.flowType === FlowType.COURT_RESULT && active.data.eventId !== open[2]) {
+          return this.reply(lineUserId, target, { text: 'ขั้นตอนนี้หมดเวลาแล้วครับ' });
+        }
+        if (active?.flowType) {
+          return this.reply(lineUserId, target, { text: 'ทำรายการเดิมให้เสร็จหรือพิมพ์ "ยกเลิก" ก่อน แล้วกดปุ่มอีกครั้งครับ' });
+        }
+        return this.resultFlow.begin(authUser, lineUserId, target, open[1], open[2]);
+      }
+      const photo = text.startsWith('photo:');
+      if (!active || active.target.sourceType !== 'user' || active.userId !== authUser.id ||
+          active.firmId !== authUser.firmId || active.flowType !== (photo ? FlowType.DATE_PHOTO : FlowType.COURT_RESULT)) {
+        return this.reply(lineUserId, target, { text: 'ขั้นตอนนี้หมดเวลาแล้วครับ' });
+      }
+      return (photo ? this.photoFlow : this.resultFlow).handle({ ...active, target }, text, authUser);
     }
 
     // A notification button (approve, acknowledge, done…) works from any chat
@@ -247,6 +276,15 @@ export class LineBotRouterService {
       return;
     }
 
+    if (existing.flowType === FlowType.DATE_PHOTO || existing.flowType === FlowType.COURT_RESULT) {
+      if (target.sourceType !== 'user') return;
+      if (existing.userId !== authUser.id || existing.firmId !== authUser.firmId || !this.store.current(existing)) {
+        return this.reply(lineUserId, target, { text: 'ขั้นตอนนี้หมดเวลาแล้วครับ' });
+      }
+      const flow = existing.flowType === FlowType.DATE_PHOTO ? this.photoFlow : this.resultFlow;
+      return flow.handle({ ...existing, target }, text, authUser);
+    }
+
     // An action flow is active — refresh the target (replyToken changes every turn) and delegate.
     const updated = this.store.update(lineUserId, { target });
     if (!updated) {
@@ -363,6 +401,9 @@ export class LineBotRouterService {
         return this.advanceFlow.start(session);
       case FlowType.LEAVE:
         return this.leaveFlow.start(session, command);
+      case FlowType.DATE_PHOTO:
+      case FlowType.COURT_RESULT:
+        throw new Error('Hearing flows start from a photo or court postback');
       case FlowType.TASK_REVIEW:
         throw new Error('TASK_REVIEW starts from a postback, not a menu command');
       case FlowType.APP_FEEDBACK:
@@ -372,11 +413,7 @@ export class LineBotRouterService {
     }
   }
 
-  /**
-   * A photo message. Only meaningful inside a flow step that expects one
-   * (the expense receipt step) — everything else is ignored silently so
-   * ambient photos in groups never trigger the bot.
-   */
+  /** A pending receipt has priority. Unsolicited group photos stay silent. */
   async routeImage(
     lineUserId: string,
     messageId: string,
@@ -388,7 +425,17 @@ export class LineBotRouterService {
       session.step !== ConversationStep.EXPENSE_RECEIPT ||
       chatKey(session.target) !== chatKey(target)
     ) {
-      return;
+      if (target.sourceType !== 'user' || (session?.flowType && session.flowType !== FlowType.DATE_PHOTO)) return;
+      if (!this.store.acceptPhoto(messageId)) return;
+      // A slower account lookup for an earlier image must not replace a newer one.
+      this.pendingPhotos.set(lineUserId, messageId);
+      try {
+        const user = await this.auth.resolve(lineUserId);
+        if (!user || this.pendingPhotos.get(lineUserId) !== messageId) return;
+        return this.photoFlow.start(user, lineUserId, messageId, target);
+      } finally {
+        if (this.pendingPhotos.get(lineUserId) === messageId) this.pendingPhotos.delete(lineUserId);
+      }
     }
     const updated = this.store.update(lineUserId, { target });
     if (!updated) return;
