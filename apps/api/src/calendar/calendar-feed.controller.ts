@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthUser, CALENDAR_FEED_SCOPES, CalendarFeedScope } from '@lawfirm/shared';
 import { IsIn } from 'class-validator';
+import type { Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CalendarFeedService } from './calendar-feed.service';
@@ -40,10 +41,10 @@ export class PublicCalendarFeedController {
 
   @Get(':file')
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
-  @Header('Content-Type', 'text/calendar; charset=utf-8')
-  @Header('Cache-Control', 'private, max-age=300')
-  @Header('X-Robots-Tag', 'noindex')
-  render(@Param('file') file: string) {
-    return this.feeds.render(file);
+  async render(@Param('file') file: string, @Res({ passthrough: true }) res: Response) {
+    const ics = await this.feeds.render(file);
+    // Set after rendering, so a refusal stays an ordinary uncached JSON 404.
+    res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex' });
+    return ics;
   }
 }
