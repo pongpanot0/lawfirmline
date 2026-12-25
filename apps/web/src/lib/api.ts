@@ -1,3 +1,4 @@
+import type { ClientMoneyMethod, ClientMoneySummary, ClientMoneyView } from '@lawfirm/shared';
 import type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem, IntakeDecision, POLICY_TYPES, ServiceMethod, TemplateLayout } from '@lawfirm/shared';
 import type { CustomFieldDefinitionDto, CustomFieldEntity, CustomFieldValue } from '@lawfirm/shared';
 import type { BillingUsage, AiCreditsEstimate, AddOnKind } from '@lawfirm/shared';
@@ -784,6 +785,7 @@ export interface ExpenseItem {
   billable?: boolean;
   /** ตั้งแล้วแปลว่าออกใบแจ้งหนี้ไปแล้ว แก้ไม่ได้ */
   invoiceId?: string | null;
+  clientMoneyEntryId?: string | null;
   paidFromAdvanceId?: string | null;
   paidFromAdvance?: { id: string; issuedById: string } | null;
   /** ตัดทิ้ง (write-off) แล้ว — ไม่เข้าใบแจ้งหนี้ แต่ยกเลิกได้ถ้ายังไม่ออกบิล */
@@ -1247,10 +1249,19 @@ export interface FirmInvoiceItem {
   clientName: string;
 }
 
+export type CreateClientMoneyEntryInput = {
+  occurredAt: string;
+  createRequestId: string;
+} & (
+  | { kind: 'DEPOSIT' | 'REFUND'; amount: number; method: ClientMoneyMethod; note?: string }
+  | { kind: 'EXPENSE'; expenseId: string }
+  | { kind: 'INVOICE'; invoiceId: string; amount: number }
+);
+
 export interface InvoicePaymentItem {
   id: string;
   amount: number;
-  method: 'TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER';
+  method: 'TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER' | 'CLIENT_MONEY';
   receivedAt: string;
   note?: string | null;
   recordedById: string;
@@ -3328,6 +3339,22 @@ export const api = {
     if (params.userId) qs.set('userId', params.userId);
     return request<FirmTimesheetResponse>(`/time-entries?${qs.toString()}`, { token });
   },
+
+  getClientMoney: (token: string, caseId: string) =>
+    request<ClientMoneyView>(`/cases/${encodeURIComponent(caseId)}/client-money`, { token }),
+
+  createClientMoneyEntry: (token: string, caseId: string, input: CreateClientMoneyEntryInput) =>
+    request<ClientMoneyView>(`/cases/${encodeURIComponent(caseId)}/client-money`, {
+      token, method: 'POST', body: JSON.stringify(input),
+    }),
+
+  voidClientMoneyEntry: (token: string, caseId: string, entryId: string, reason: string) =>
+    request<ClientMoneyView>(`/cases/${encodeURIComponent(caseId)}/client-money/${encodeURIComponent(entryId)}/void`, {
+      token, method: 'POST', body: JSON.stringify({ reason }),
+    }),
+
+  getClientMoneySummary: (token: string) =>
+    request<ClientMoneySummary>('/billing/client-money/summary', { token }),
 
   getInvoices: (token: string, caseId: string) =>
     request<InvoiceItem[]>(`/cases/${caseId}/billing/invoices`, { token }),

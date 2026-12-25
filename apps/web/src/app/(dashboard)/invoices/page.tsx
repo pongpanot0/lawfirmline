@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle, Clock, Download, FileText, Mail, Plus, Receipt } from 'lucide-react';
+import { CheckCircle, ChevronDown, Clock, Download, FileText, Mail, Plus, Receipt } from 'lucide-react';
 import { buildInvoicesCsv, downloadCsv } from '@/lib/csv-export';
-import { hasFirmCapability } from '@lawfirm/shared';
+import { hasFirmCapability, type ClientMoneySummary } from '@lawfirm/shared';
 import { request } from '@/lib/api';
 import type { DueMilestone } from '@/lib/case-fee';
 import { caseStageLabel } from '@/lib/stage-labels';
 import { api, type FirmInvoiceItem, type ReceivablesRow, type ReceiptItem, type CaseListItem } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { clientMoneyAmount } from '@/lib/client-money-doc';
 import { formatCurrency } from '@/lib/utils';
 import { PageHeader } from '@/components/samnuan/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,44 @@ import { buildBillingDocHtml, invoiceFirmData, buildReceiptDocHtml, openBillingD
 import { isOverdue } from '@/lib/process-overdue';
 
 type Tab = 'DUE' | 'DRAFT' | 'SENT' | 'RECEIPTS' | 'PAID';
+function ClientMoneyTotal({ token, revision }: { token: string; revision: number }) {
+  const [summary, setSummary] = useState<ClientMoneySummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setSummary(null);
+    api.getClientMoneySummary(token)
+      .then(data => { if (active) setSummary(data); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [token, revision, retry]);
+
+  if (failed) return <LoadFailed message="โหลดเงินรับฝากรวมทุกคดีไม่สำเร็จ ลองโหลดอีกครั้ง" onRetry={() => setRetry(n => n + 1)} />;
+  if (!summary?.total) return null;
+
+  return (
+    <details className="group rounded-xl border bg-card text-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 rounded-xl px-4 py-3 focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+        <span className="whitespace-nowrap font-semibold">เงินรับฝากจากลูกความรวมทุกคดี</span>
+        <strong className="ml-auto whitespace-nowrap text-right tabular-nums">{clientMoneyAmount(summary.total)}</strong>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+          ดูยอดรายคดี <ChevronDown aria-hidden className="h-4 w-4 group-open:rotate-180" />
+        </span>
+      </summary>
+      <ul className="divide-y border-t">
+        {summary.cases.map(row => (
+          <li key={row.caseId} className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-3">
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><b>{row.ownRef}</b> · {row.title}</span>
+            <b className="whitespace-nowrap text-right tabular-nums">{clientMoneyAmount(row.balance)}</b>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function InvoicesPage() {
   const { token, user } = useAuth();
   const allowed = hasFirmCapability(user?.firmRole, 'manageInvoices');
@@ -98,6 +137,7 @@ export default function InvoicesPage() {
   if (user && !allowed) return <div className="mx-auto max-w-6xl px-4 sm:px-6"><NoAccess /></div>;
   return <div className="mx-auto max-w-6xl space-y-6 px-4 pb-20 sm:px-6">
     <PageHeader title="ใบแจ้งหนี้ / ใบเสร็จ" description="ทำตามลำดับ: ออกใบแจ้งหนี้ → ส่ง → รับชำระ → ส่งใบเสร็จ" actions={<div className="flex flex-wrap gap-2"><a href="/settings/document-templates" className="inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium" title="จัดการรูปแบบเอกสาร">เทมเพลตเอกสาร</a><Button title="กดเพื่อสร้างใบแจ้งหนี้" onClick={() => { setChoosingCase(true); setCaseError(''); if (token) api.getCases(token).then(setCases).catch(() => setCaseError('โหลดรายชื่อคดีไม่สำเร็จ ปิดแล้วลองใหม่')); }}><Plus className="h-4 w-4" />ออกใบแจ้งหนี้</Button></div>} />
+    {allowed && token && <ClientMoneyTotal token={token} revision={revision} />}
     <div role="tablist" aria-label="ขั้นตอนใบแจ้งหนี้" className="flex flex-wrap border-b">{tabs.map(({ key, label, count, icon: Icon }) => <button key={key} id={`billing-tab-${key}`} aria-controls="billing-tabpanel" type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setOverdue(false); }} title={`กดเพื่อดู${label}`} className={`flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm sm:px-4 ${tab === key ? 'border-primary font-bold text-primary' : 'border-transparent text-muted-foreground'}`}><Icon className="h-4 w-4" />{label}<span className="rounded-full bg-muted px-2 text-xs">{count}</span></button>)}</div>
     <div role="tabpanel" id="billing-tabpanel" aria-labelledby={`billing-tab-${tab}`} className="space-y-6">
     {tab === 'SENT' && <section className="rounded-lg border bg-card p-4 sm:p-5"><div className="flex flex-wrap items-center gap-4 rounded-lg border bg-muted/30 p-4"><span className="text-sm text-muted-foreground">ยอดรอชำระรวมในระบบ</span><strong className="text-2xl">{formatCurrency(rows.filter(r => r.status === 'SENT').reduce((sum, r) => sum + (r.outstanding ?? 0), 0))}</strong><span className="text-sm text-destructive">เลยกำหนด {rows.filter(r => r.status === 'SENT' && isOverdue(r.dueAt)).length} ใบ ({formatCurrency(rows.filter(r => r.status === 'SENT' && isOverdue(r.dueAt)).reduce((sum, r) => sum + (r.outstanding ?? 0), 0))})</span></div></section>}
