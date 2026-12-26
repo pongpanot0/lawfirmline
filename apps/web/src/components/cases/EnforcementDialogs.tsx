@@ -37,8 +37,8 @@ function AmountField({ label, value, onChange, required }: {
   label: string; value: string; onChange: (value: string) => void; required?: boolean;
 }) {
   return <label className="block min-w-0">
-    {label}
-    <span className="relative mt-1 block font-normal">
+    <span className="block">{label}{required && <span aria-hidden className="ml-1 text-destructive">*</span>}</span>
+    <span className="relative mt-1.5 block font-normal">
       <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">฿</span>
       <MoneyInput className={`${field} min-w-0 pl-7 text-right tabular-nums`} placeholder="0.00"
         value={value} onValueChange={onChange} min={required ? 0.01 : 0} max={maxAmount} required={required}

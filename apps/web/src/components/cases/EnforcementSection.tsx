@@ -134,7 +134,7 @@ export function EnforcementSection({ token, caseId, readOnly, onChanged }: {
             <span className={`${v2.hint} block [overflow-wrap:anywhere]`}>{asset.description}</span>
             {readOnly && asset.note && <span className={`${v2.hint} block [overflow-wrap:anywhere]`}>{asset.note}</span>}
           </span>
-          <span className="w-fit whitespace-nowrap text-right font-semibold tabular-nums max-md:row-start-2 md:justify-self-end">
+          <span className="w-fit whitespace-nowrap font-semibold tabular-nums max-md:row-start-2 md:justify-self-end md:text-right">
             <span className={`${v2.label} block md:hidden`}>มูลค่าประเมิน</span>
             {asset.estimatedValue === null ? '—' : money(asset.estimatedValue)}
           </span>
@@ -169,7 +169,7 @@ export function EnforcementSection({ token, caseId, readOnly, onChanged }: {
         })}
       </div>
       {!readOnly && view.recoveries.some(row => !row.voidedAt) &&
-        <p id="void-hint" className={v2.hint}>ยกเลิกแล้วจะไม่นับยอดนี้ ต้องใส่เหตุผล</p>}
+        <p id="void-hint" className={v2.hint}>{view.remaining === null ? 'ยกเลิกแล้วจะไม่นับยอดนี้' : 'ยกเลิกแล้วยอดคงเหลือจะเพิ่มกลับ'} ต้องใส่เหตุผล</p>}
     </div>
 
     {action && !readOnly && <EnforcementDialog action={action} token={token} caseId={caseId} view={view}
