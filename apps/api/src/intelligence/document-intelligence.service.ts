@@ -679,11 +679,11 @@ export class DocumentIntelligenceService {
       if (!CASE_NUMBER_REGEX.test(number)) return null;
       const color = field === 'blackCaseNumber' ? 'ดำ' : 'แดง';
       const parts = arabicDigits(quote).split(/(?:คดี|หมายเลข|เลข)\s*(?:คดี|หมายเลข)?\s*(?:ที่)?\s*(ดำ|แดง)\s*(?:ที่)?/);
-      // A single line can give both numbers. Only a number under its own label counts.
+      // A single line can give both numbers. Only the first number after its own label counts.
       for (let i = 2; i < parts.length; i += 2) {
         if (parts[i - 1] !== color) continue;
-        const candidates = parts[i].match(/(?:[ก-ฮa-zA-Z]\.?\s*)*\d+\s*\/\s*\d+/g);
-        if (candidates?.some(c => normalizeCaseNumber(c) === number)) return number;
+        const first = parts[i].match(/(?:[ก-ฮa-zA-Z]\.?\s*)*\d+\s*\/\s*\d+/);
+        if (first && normalizeCaseNumber(first[0]) === number) return number;
       }
       return null;
     }
@@ -695,9 +695,6 @@ export class DocumentIntelligenceService {
   /** The parts of a quote that name one side; none when the quote does not make the side clear. */
   private partyText(quote: string, label: 'โจทก์' | 'จำเลย'): string[] {
     const parts = quote.split(/(โจทก์|จำเลย)(?:\s*ที่\s*[\d๐-๙]+)?/);
-    const labels = parts.filter((_, i) => i % 2);
-    if (!labels.includes(label)) return [];
-    if (labels.every(l => l === label)) return [quote];
     // Captions put the names before each label (ก โจทก์ ข จำเลย), forms put them after (โจทก์ ก จำเลย ข).
     const named = (text: string) => /[ก-ฮa-z]/i.test(text.replace(/ระหว่าง|กับ/g, ''));
     const before = named(parts[0]);
