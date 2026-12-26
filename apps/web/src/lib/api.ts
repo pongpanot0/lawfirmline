@@ -1,6 +1,7 @@
 import type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem, IntakeDecision, POLICY_TYPES, ServiceMethod, TemplateLayout } from '@lawfirm/shared';
 import type { CustomFieldDefinitionDto, CustomFieldEntity, CustomFieldValue } from '@lawfirm/shared';
 import type { BillingUsage, AiCreditsEstimate, AddOnKind } from '@lawfirm/shared';
+import type { AdminAnnouncement, AnnouncementInput, NextAnnouncementResponse } from '@lawfirm/shared';
 import { PLAN_LIMIT_AI, fetchWithRetry } from '@lawfirm/shared';
 import { withFirmSlugHeaders } from './firm-slug';
 import type { AnnualReportListItem, AnnualReportSnapshot } from './annual-report';
@@ -66,6 +67,10 @@ import { displayApiErrorMessage, rawApiErrorMessage } from './api-error-message'
 import { actionSuccessMessage, isActionRequest, publishActionFeedback, publishAiBusy } from './action-feedback';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+export function announcementImageUrl(relative: string): string {
+  return `${API_URL}${relative}`;
+}
+
 const TOKEN_KEY = 'lawfirm_access_token';
 const REFRESH_KEY = 'lawfirm_refresh_token';
 
@@ -125,7 +130,7 @@ export class ApiError extends Error {
 }
 
 /** `ai: true` marks a slow LLM call so the global "AI กำลังทำงาน" indicator shows while it runs. */
-type RequestOptions = RequestInit & { token?: string; refreshAuth?: boolean; silent?: boolean; ai?: boolean };
+type RequestOptions = RequestInit & { token?: string; refreshAuth?: boolean; silent?: boolean; ai?: boolean; retries?: number };
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!options.ai) return send<T>(path, options);
@@ -139,7 +144,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 async function send<T>(path: string, options: RequestOptions): Promise<T> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { token, refreshAuth = true, silent = false, ai: _ai, ...fetchOptions } = options;
+  const { token, refreshAuth = true, silent = false, ai: _ai, retries, ...fetchOptions } = options;
   const method = (fetchOptions.method ?? 'GET').toUpperCase();
   const isAction = isActionRequest(method) && !silent;
   const isFormData = fetchOptions.body instanceof FormData;
@@ -156,7 +161,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
     ...fetchOptions,
     headers,
     cache: 'no-store',
-  });
+  }, { retries });
 
   if (res.status === 401 && authToken && refreshAuth) {
     const newToken = await refreshAccessToken();
@@ -2084,6 +2089,29 @@ export const api = {
       { token },
     ),
   getFeedbackSummary: (token: string) => request<{ open: number }>('/platform/feedback/summary', { token }),
+  getNextAnnouncement: (token: string) =>
+    request<NextAnnouncementResponse>('/announcements/next?platform=web', { token, silent: true, refreshAuth: false, retries: 0 }),
+  markAnnouncementSeen: (token: string, id: string) =>
+    request<void>(`/announcements/${encodeURIComponent(id)}/seen`, { method: 'POST', token, silent: true, refreshAuth: false }),
+  getPlatformAnnouncements: (token: string) =>
+    request<AdminAnnouncement[]>('/platform/announcements', { token }),
+  createPlatformAnnouncement: (token: string, input: AnnouncementInput) =>
+    request<AdminAnnouncement>('/platform/announcements', { method: 'POST', token, body: JSON.stringify(input), silent: true }),
+  updatePlatformAnnouncement: (token: string, id: string, input: AnnouncementInput) =>
+    request<AdminAnnouncement>(`/platform/announcements/${encodeURIComponent(id)}`, {
+      method: 'PATCH', token, body: JSON.stringify(input), silent: true,
+    }),
+  deletePlatformAnnouncement: (token: string, id: string) =>
+    request<void>(`/platform/announcements/${encodeURIComponent(id)}`, { method: 'DELETE', token, silent: true }),
+  uploadPlatformAnnouncementImage: (token: string, id: string, image: File) => {
+    const body = new FormData();
+    body.set('image', image);
+    return request<AdminAnnouncement>(`/platform/announcements/${encodeURIComponent(id)}/image`, {
+      method: 'POST', token, body, silent: true,
+    });
+  },
+  deletePlatformAnnouncementImage: (token: string, id: string) =>
+    request<AdminAnnouncement>(`/platform/announcements/${encodeURIComponent(id)}/image`, { method: 'DELETE', token, silent: true }),
   resolveFeedback: (token: string, ids: string[], resolved: boolean) =>
     request<{ count: number }>('/platform/feedback/resolve', {
       method: 'PATCH',
