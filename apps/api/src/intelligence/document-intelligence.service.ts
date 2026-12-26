@@ -109,6 +109,9 @@ interface RawFieldCandidate {
   sourceExcerpt?: unknown;
 }
 
+/** Words that make a date near ยื่น or ฟ้อง something other than the day the case was filed. */
+const NOT_FILING_DATE = /นัด|กำหนด|ภายใน|คำให้การ|พิพากษา|คำสั่ง|รับ(?:คำ)?ฟ้อง|ฟ้องว่า|ลงวันที่|ออก(?:ให้|เอกสาร|หมาย)|พยาน|อุทธรณ์|ฎีกา/;
+
 @Injectable()
 export class DocumentIntelligenceService {
   private readonly logger = new Logger(DocumentIntelligenceService.name);
@@ -660,8 +663,15 @@ export class DocumentIntelligenceService {
       const date = parseFlexibleDate(value, now, true);
       if (!date || date > bangkokDayKey(now)) return null;
       // Compare complete dates, so e.g. the 1st cannot match the 21st.
-      const dates = arabicDigits(quote).match(/(?<!\d)(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{1,2}\s*[ก-๎.]+\s*(?:พ\.?\s*ศ\.?\s*)?(?:\d{4}|\d{2}))(?!\d)/g);
-      return dates?.some(d => parseFlexibleDate(d, now, true) === date) ? date : null;
+      const text = arabicDigits(quote);
+      let from = 0;
+      for (const match of text.matchAll(/(?<!\d)(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{1,2}\s*[ก-๎.]+\s*(?:พ\.?\s*ศ\.?\s*)?(?:\d{4}|\d{2}))(?!\d)/g)) {
+        // Only the words between the previous date and this one say what this date is.
+        const label = text.slice(from, match.index).slice(-60);
+        from = match.index + match[0].length;
+        if (parseFlexibleDate(match[0], now, true) === date && /ยื่น|ฟ้อง/.test(label) && !NOT_FILING_DATE.test(label)) return date;
+      }
+      return null;
     }
     if (field === 'blackCaseNumber' || field === 'redCaseNumber') {
       const number = normalizeCaseNumber(value);

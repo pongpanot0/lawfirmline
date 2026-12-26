@@ -39,6 +39,16 @@ describe('case number lookup', () => {
     ]);
   });
 
+  it('asks the database only for cases holding both parts of the number, in either digit script', async () => {
+    const { service, findMany } = arrange();
+    findMany.mockResolvedValue([]);
+    await service.lookup(user, 'ผบ ๒๒๑๐ / ๒๕๖๙');
+    const { OR } = findMany.mock.calls[0][0].where.AND[1];
+    const parts = (column: string) => [['2210', '2569'], ['๒๒๑๐', '๒๕๖๙']].map(pair => ({ AND: pair.map(contains => ({ [column]: { contains } })) }));
+    const numbered = [...parts('blackCaseNumber'), ...parts('redCaseNumber')];
+    expect(OR).toEqual([...numbered, { proceedings: { some: { OR: numbered } } }]);
+  });
+
   it('names the court that issued the matching number, not the current court', async () => {
     const { service, findMany } = arrange();
     findMany.mockResolvedValue([{

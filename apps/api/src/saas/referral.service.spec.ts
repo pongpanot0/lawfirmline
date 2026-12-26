@@ -62,6 +62,12 @@ describe('ReferralService', () => {
     expect(customers.createBalanceTransaction).not.toHaveBeenCalled();
   });
 
+  it.each([['2099-12-31', '2100-02-28'], ['2099-07-31', '2099-09-30'], ['2103-12-30', '2104-02-29']])('keeps %s plus two months inside the month', async (until, expected) => {
+    firms.friend.currentPeriodEnd = new Date(`${until}T00:00:00.000Z`);
+    await service.settle('friend');
+    expect(firms.friend.currentPeriodEnd.toISOString()).toBe(`${expected}T00:00:00.000Z`);
+  });
+
   it('gives nothing before a real payment', async () => {
     paidInvoice = null;
     await service.settle('friend');

@@ -184,6 +184,17 @@ describe('DocumentIntelligenceService — date extraction', () => {
       expect(await service.extractFieldsWithAI(text)).toEqual([]);
     });
 
+    it('takes a filing date only from words about filing, never from a hearing, deadline or event', async () => {
+      const quotes = [
+        'นัดไต่สวนมูลฟ้องวันที่ 10 มกราคม 2568', 'ครบกำหนดยื่นคำให้การวันที่ 10 มกราคม 2568', 'คำฟ้องลงวันที่ 10 มกราคม 2568',
+        'โจทก์ฟ้องว่าเมื่อวันที่ 10 มกราคม 2568 จำเลยกู้เงิน', 'ออกเอกสารวันที่ 10 มกราคม 2568', '10 มกราคม 2568',
+        'ยื่นฟ้องวันที่ 5 มกราคม 2568 นัดพร้อมวันที่ 10 มกราคม 2568',
+      ];
+      const right = ['ยื่นฟ้องวันที่ 10 มกราคม 2568 นัดพร้อมวันที่ 20 มกราคม 2568', 'ยื่นฟ้องทางระบบ e-Filing เมื่อวันที่ 10 มกราคม 2568', 'วันฟ้อง: 10/1/2568'];
+      reply([...quotes, ...right].map(sourceExcerpt => ({ field: 'filedAt', value: '10 มกราคม 2568', sourceExcerpt })));
+      expect((await service.extractFieldsWithAI([...quotes, ...right].join('\n'))).map(f => f.sourceExcerpt)).toEqual(right);
+    });
+
     it('rejects invented quotes, mismatched names and numbers, impossible, future and unsupported days', async () => {
       const fields = [
         { field: 'plaintiffNames', value: 'นาย ก\nนาย ข', sourceExcerpt: 'โจทก์ นาย ก' },

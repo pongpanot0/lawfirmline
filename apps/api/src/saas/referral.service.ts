@@ -156,7 +156,10 @@ export class ReferralService {
       const claimed = await tx.referral.updateMany({ where: { id, [rewardAt]: null }, data: { [rewardAt]: now, [creditId]: PERIOD_EXTENDED } });
       if (!claimed.count) return;
       const currentPeriodEnd = new Date(firm.currentPeriodEnd);
-      currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + REFERRAL_REWARD_MONTHS);
+      const day = currentPeriodEnd.getUTCDate();
+      currentPeriodEnd.setUTCMonth(currentPeriodEnd.getUTCMonth() + REFERRAL_REWARD_MONTHS);
+      // 31 December plus two months is the last day of February, not 3 March.
+      if (currentPeriodEnd.getUTCDate() !== day) currentPeriodEnd.setUTCDate(0);
       await tx.firm.update({ where: { id: firmId }, data: { currentPeriodEnd, trialReminderSentDays: null } });
       await tx.auditLog.create({ data: { firmId, action: 'REFERRAL_REWARDED', metadata: { referralId: id, side, months: REFERRAL_REWARD_MONTHS, currentPeriodEnd: currentPeriodEnd.toISOString() } } });
     });
