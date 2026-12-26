@@ -1081,6 +1081,7 @@ export default function CaseDetailPage() {
         aria-labelledby="case-tab-overview"
         className="min-w-0"
       >
+      <CaseSectionContent tab="overview" caseId={id} legalCase={legalCase} onChanged={loadCase} />
       <div className="grid min-w-0 gap-5 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 lg:col-span-2">
           <section data-testid="case-information" className={`${v2.card} p-5`}>

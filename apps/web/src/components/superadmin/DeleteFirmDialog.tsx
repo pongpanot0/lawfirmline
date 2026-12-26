@@ -26,7 +26,9 @@ export function DeleteFirmDialog({ token, firm, onClose, onDeleted }: {
             details: <DeletionBlockers messages={blockers.map((blocker) => (
               blocker.code === 'STRIPE_SUBSCRIPTION'
                 ? 'มี Stripe subscription ที่ยังใช้งานอยู่ — ยกเลิกใน Stripe ก่อน'
-                : `มีใบเสร็จรับเงิน ${blocker.count.toLocaleString('th-TH')} ใบ ซึ่งเป็นเอกสารภาษี ระบบไม่ให้ลบ`
+                : blocker.code === 'HAS_CLIENT_MONEY'
+                  ? `มีรายการเงินรับฝากจากลูกความ ${blocker.count.toLocaleString('th-TH')} รายการ ระบบไม่ให้ลบ`
+                  : `มีใบเสร็จรับเงิน ${blocker.count.toLocaleString('th-TH')} ใบ ซึ่งเป็นเอกสารภาษี ระบบไม่ให้ลบ`
             ))} />,
           };
         }

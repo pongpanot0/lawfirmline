@@ -1,3 +1,4 @@
+import type { EnforcementAssetView, EnforcementRecoveryView, EnforcementView } from '@lawfirm/shared';
 import type { ClientMoneyMethod, ClientMoneySummary, ClientMoneyView } from '@lawfirm/shared';
 import type { CalendarFeedScope, CalendarFeedStatus, ReferralOverview, ReferralReviewRow, ReferralStatus } from '@lawfirm/shared';
 import type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem, IntakeDecision, POLICY_TYPES, ServiceMethod, TemplateLayout } from '@lawfirm/shared';
@@ -12,6 +13,14 @@ import type { DailyBriefData, MatterBrief, McpNoticeDraft, SecretaryCard, Outloo
 
 export type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem } from '@lawfirm/shared';
 export type { CaseProceedingItem } from './proceedings';
+export type { EnforcementAssetView, EnforcementRecoveryView, EnforcementView } from '@lawfirm/shared';
+
+export type UpdateEnforcementInput = Partial<Pick<EnforcementView,
+  'decreeAt' | 'writAt' | 'officeFiledAt' | 'officeName' | 'officeFileNo' | 'nextSearchAt'>>;
+export type CreateEnforcementAssetInput = Pick<EnforcementAssetView, 'kind' | 'description'> &
+  Partial<Pick<EnforcementAssetView, 'estimatedValue' | 'status' | 'nextAt' | 'note'>>;
+export type CreateEnforcementRecoveryInput = Pick<EnforcementRecoveryView, 'amount' | 'receivedAt'> &
+  Partial<Pick<EnforcementRecoveryView, 'assetId' | 'note'>>;
 
 /** A lawyer's licence (พ.ร.บ.ทนายความ); expiry is YYYY-MM-DD, null for LIFETIME or unset. */
 export interface LawyerLicense {
@@ -1100,7 +1109,7 @@ export interface PlatformFirmMember {
 export interface PlatformFirmDeletionPreview {
   firm: Pick<PlatformFirm, 'id' | 'name' | 'slug'>;
   counts: { members: number; cases: number; clients: number; documents: number; invoices: number };
-  blockers: Array<{ code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS'; count: number }>;
+  blockers: Array<{ code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS' | 'HAS_CLIENT_MONEY'; count: number }>;
 }
 
 export interface PlatformUserDeletionPreview {
@@ -2886,6 +2895,27 @@ export const api = {
 
   recordService: (token: string, caseId: string, data: { servedAt: string; method: `${ServiceMethod}` }) =>
     request<ProceedingActionResult>(`/cases/${caseId}/proceedings/service`, { method: 'POST', token, body: JSON.stringify(data) }),
+
+  getEnforcement: (token: string, caseId: string) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement`, { token }),
+
+  updateEnforcement: (token: string, caseId: string, data: UpdateEnforcementInput) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement`, { method: 'PATCH', token, body: JSON.stringify(data) }),
+
+  createEnforcementAsset: (token: string, caseId: string, data: CreateEnforcementAssetInput) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/assets`, { method: 'POST', token, body: JSON.stringify(data) }),
+
+  updateEnforcementAsset: (token: string, caseId: string, id: string, data: Partial<CreateEnforcementAssetInput>) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/assets/${id}`, { method: 'PATCH', token, body: JSON.stringify(data) }),
+
+  deleteEnforcementAsset: (token: string, caseId: string, id: string) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/assets/${id}`, { method: 'DELETE', token }),
+
+  createEnforcementRecovery: (token: string, caseId: string, data: CreateEnforcementRecoveryInput) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/recoveries`, { method: 'POST', token, body: JSON.stringify(data) }),
+
+  voidEnforcementRecovery: (token: string, caseId: string, id: string, reason: string) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/recoveries/${id}/void`, { method: 'POST', token, body: JSON.stringify({ reason }) }),
 
   getCourtFollowUps: (token: string, caseId: string) =>
     request<CourtFollowUpItem[]>(`/cases/${caseId}/follow-ups`, { token }),
