@@ -159,6 +159,36 @@ describe('DocumentIntelligenceService — date extraction', () => {
       expect(mockPrisma.caseKnowledge.create).not.toHaveBeenCalled();
     });
 
+    // Text pulled from Thai PDFs has stray spaces inside words; ำ may also arrive as two characters.
+    it('accepts true values when the PDF text has spaces inside Thai words', async () => {
+      const text = 'คดีห มายเลขดำที่ ผบ 2210/2568\nศาลแพ่งยื่\nนฟ้ องเมื่ อวั นที่ 15 ธั นวาคม 2568\nโจทก์ บริษั ท ตั วอย่ าง จำกั ด\nจํา เลย นายส มมติ';
+      reply([
+        { field: 'blackCaseNumber', value: 'ผบ 2210/2568', sourceExcerpt: 'คดีหมายเลขดำที่ ผบ 2210/2568' },
+        { field: 'filedAt', value: '15 ธันวาคม 2568', sourceExcerpt: 'ยื่นฟ้องเมื่อวันที่ 15 ธันวาคม 2568' },
+        { field: 'filedAt', value: '2025-12-15', sourceExcerpt: 'นฟ้ องเมื่ อวั นที่ 15 ธั นวาคม 2568' },
+        { field: 'plaintiffNames', value: 'บริษัท ตัวอย่าง จำกัด', sourceExcerpt: 'โจทก์ บริษัท ตัวอย่าง จำกัด' },
+        { field: 'defendantNames', value: 'นายสมมติ', sourceExcerpt: 'จำเลย นายสมมติ' },
+      ]);
+      expect((await service.extractFieldsWithAI(text)).map(({ field, value }) => [field, value])).toEqual([
+        ['blackCaseNumber', 'ผบ2210/2568'], ['filedAt', '2025-12-15'], ['filedAt', '2025-12-15'],
+        ['plaintiffNames', 'บริษัท ตัวอย่าง จำกัด'], ['defendantNames', 'นายสมมติ'],
+      ]);
+    });
+
+    it('keeps a number whose excerpt has no colour label next to คดี', async () => {
+      reply([{ field: 'redCaseNumber', value: 'ผบ 1/2568', sourceExcerpt: 'หมายเลขแดง ผบ 1/2568' }]);
+      expect(await service.extractFieldsWithAI('หมายเลขแดง ผบ 1/2568')).toHaveLength(1);
+    });
+
+    it('still refuses joined digits and a number under the other colour when words are broken', async () => {
+      const text = 'คดีห มายเลขดำที่ ผบ 1 234/2568 คดีห มายเลขแดงที่ ผบ 77/2568';
+      reply([
+        { field: 'blackCaseNumber', value: 'ผบ 1234/2568', sourceExcerpt: 'คดีหมายเลขดำที่ ผบ 1234/2568' },
+        { field: 'blackCaseNumber', value: 'ผบ 77/2568', sourceExcerpt: 'คดีห มายเลขแดงที่ ผบ 77/2568' },
+      ]);
+      expect(await service.extractFieldsWithAI(text)).toEqual([]);
+    });
+
     it('rejects invented quotes, mismatched names and numbers, impossible, future and unsupported days', async () => {
       const fields = [
         { field: 'plaintiffNames', value: 'นาย ก\nนาย ข', sourceExcerpt: 'โจทก์ นาย ก' },

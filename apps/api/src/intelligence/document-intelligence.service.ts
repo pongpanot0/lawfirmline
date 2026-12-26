@@ -398,7 +398,8 @@ export class DocumentIntelligenceService {
 
   /** Whitespace-insensitive substring check — the model may re-wrap a quote's line breaks. */
   private quoteFoundIn(quote: string, text: string): boolean {
-    const normalize = (value: string) => value.replace(/\s+/g, ' ').trim();
+    // Thai PDF text often has stray spaces inside words, so only a space between two digits counts.
+    const normalize = (value: string) => value.normalize('NFKC').replace(/\s+/g, ' ').replace(/(?<!\d) | (?!\d)/g, '');
     const needle = normalize(quote);
     return needle.length > 0 && normalize(text).includes(needle);
   }
@@ -651,7 +652,9 @@ export class DocumentIntelligenceService {
     return results;
   }
 
-  private filingValue(field: SuggestibleField, value: string, quote: string): string | null {
+  private filingValue(field: SuggestibleField, value: string, rawQuote: string): string | null {
+    // Close the stray spaces a PDF leaves inside Thai words, so labels and month names read whole.
+    const quote = rawQuote.replace(/ํ\s*า/g, 'ำ').replace(/(?<=[ก-๎])\s+(?=[ก-๎])/g, '');
     if (field === 'filedAt') {
       const now = new Date();
       const date = parseFlexibleDate(value, now, true);
@@ -664,7 +667,8 @@ export class DocumentIntelligenceService {
       const number = normalizeCaseNumber(value);
       if (!CASE_NUMBER_REGEX.test(number)) return null;
       const color = field === 'blackCaseNumber' ? 'ดำ' : 'แดง';
-      const parts = arabicDigits(quote).split(/(?:หมายเลข|เลข)?คดี\s*(?:หมายเลข)?\s*(ดำ|แดง)\s*(?:ที่)?/);
+      const labelled = arabicDigits(quote).split(/(?:หมายเลข|เลข)?คดี\s*(?:หมายเลข)?\s*(ดำ|แดง)\s*(?:ที่)?/);
+      const parts = labelled.length > 1 ? labelled : [arabicDigits(rawQuote)];
       // A single line can give both numbers. Check the number under its own label.
       for (let i = 0; i < parts.length; i += 2) {
         if (i && parts[i - 1] !== color) continue;
