@@ -64,7 +64,9 @@ function RegisterForm() {
     try {
       const res = await api.register({
         ...form, firmName: form.firmName.trim(), firstName: form.firstName.trim(), lastName: form.lastName.trim(),
-        email: form.email.trim().toLowerCase(), ...(referrer && { ref: referrer.code }),
+        email: form.email.trim().toLowerCase(),
+        // Sent even when the firm's name did not load; the server ignores a code it does not know.
+        ...(code && { ref: code }),
       });
       fbTrack('CompleteRegistration');
       if (redirectToFirmApp(res.user, res)) return;
@@ -94,7 +96,7 @@ function RegisterForm() {
       {mainSite ? (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">{d.auth.mainSiteRegistration}</p>
-          <a href={referrer ? `${mainSite}?ref=${encodeURIComponent(referrer.code)}` : mainSite} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">{d.auth.openMainSite}</a>
+          <a href={code ? `${mainSite}?ref=${encodeURIComponent(code)}` : mainSite} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">{d.auth.openMainSite}</a>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4" aria-busy={submitting}>
