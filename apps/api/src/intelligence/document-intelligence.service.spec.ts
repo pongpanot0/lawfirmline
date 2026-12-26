@@ -184,6 +184,37 @@ describe('DocumentIntelligenceService — date extraction', () => {
       expect(await service.extractFieldsWithAI(text)).toEqual([]);
     });
 
+    it('takes a case number or a party only from beside its own label', async () => {
+      const after = 'ระหว่าง นาย ก ตัวอย่าง โจทก์ กับ นาย ข ตัวอย่าง ที่ 1 นาย ค ตัวอย่าง ที่ 2 จำเลย';
+      const before = 'โจทก์ นาย ก ตัวอย่าง จำเลยที่ 1 นาย ข ตัวอย่าง จำเลยที่ 2 นาย ค ตัวอย่าง';
+      const unclear = 'ทนาย ง ตัวอย่าง โจทก์ นาย ก ตัวอย่าง จำเลย นาย ข ตัวอย่าง';
+      const bare = 'คดีเลขที่ ผบ 12/2568 ของ นาย ก ตัวอย่าง';
+      const right = [
+        ...[after, before].flatMap(sourceExcerpt => [
+          { field: 'plaintiffNames', value: 'นาย ก ตัวอย่าง', sourceExcerpt },
+          { field: 'defendantNames', value: 'นาย ข ตัวอย่าง\nนาย ค ตัวอย่าง', sourceExcerpt },
+        ]),
+        { field: 'blackCaseNumber', value: 'ผบ12/2568', sourceExcerpt: 'หมายเลขดำที่ ผบ 12/2568' },
+        { field: 'redCaseNumber', value: 'ผบ34/2568', sourceExcerpt: 'เลขคดีแดงที่ ผบ 34/2568' },
+      ];
+      const wrong = [
+        ...[after, before].flatMap(sourceExcerpt => [
+          { field: 'plaintiffNames', value: 'นาย ข ตัวอย่าง', sourceExcerpt },
+          { field: 'plaintiffNames', value: 'นาย ก ตัวอย่าง\nนาย ข ตัวอย่าง', sourceExcerpt },
+          { field: 'defendantNames', value: 'นาย ก ตัวอย่าง', sourceExcerpt },
+        ]),
+        { field: 'plaintiffNames', value: 'นาย ก ตัวอย่าง', sourceExcerpt: unclear },
+        { field: 'plaintiffNames', value: 'นาย ก ตัวอย่าง', sourceExcerpt: bare },
+        { field: 'blackCaseNumber', value: 'ผบ 12/2568', sourceExcerpt: bare },
+        { field: 'redCaseNumber', value: 'ผบ 12/2568', sourceExcerpt: bare },
+        { field: 'redCaseNumber', value: 'ผบ 12/2568', sourceExcerpt: 'ผบ 12/2568 คดีหมายเลขแดงที่ ผบ 34/2568' },
+      ];
+      const all = [...wrong, ...right];
+      reply(all);
+      const found = await service.extractFieldsWithAI(all.map(f => f.sourceExcerpt).join('\n'));
+      expect(found.map(({ field, value, sourceExcerpt }) => ({ field, value, sourceExcerpt }))).toEqual(right);
+    });
+
     it('takes a filing date only from words about filing, never from a hearing, deadline or event', async () => {
       const quotes = [
         'นัดไต่สวนมูลฟ้องวันที่ 10 มกราคม 2568', 'ครบกำหนดยื่นคำให้การวันที่ 10 มกราคม 2568', 'คำฟ้องลงวันที่ 10 มกราคม 2568',

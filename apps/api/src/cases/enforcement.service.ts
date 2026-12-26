@@ -21,8 +21,17 @@ function calendarDay(value: string, allowFuture = false): Date {
   return date;
 }
 
-const optionalDay = (value?: string | null, allowFuture = false) =>
-  value == null ? value : calendarDay(value, allowFuture);
+const optionalDay = (value?: string | null) => value == null ? value : calendarDay(value);
+
+/** A follow-up is set for today or later. One already saved may have passed since, and saving it again is fine. */
+function followUpDay(value?: string | null, saved?: Date | null) {
+  if (value == null) return value;
+  const date = calendarDay(value, true);
+  if (value < bangkokDayKey(new Date()) && date.getTime() !== saved?.getTime()) {
+    throw new BadRequestException('วันติดตามต้องเป็นวันนี้หรือหลังจากนี้');
+  }
+  return date;
+}
 const dayKey = (value?: Date | null) => value ? bangkokDayKey(value) : null;
 const satang = (amount: Prisma.Decimal) => BigInt(amount.times(100).toFixed(0));
 
@@ -98,9 +107,10 @@ export class EnforcementService {
 
   update(user: AuthUser, caseId: string, dto: UpdateEnforcementDto) {
     return this.write(user, caseId, 'แก้ไขข้อมูลบังคับคดี', async tx => {
+      const saved = dto.nextSearchAt ? await tx.enforcement.findUnique({ where: { caseId } }) : null;
       const data = {
         decreeAt: optionalDay(dto.decreeAt), writAt: optionalDay(dto.writAt), officeFiledAt: optionalDay(dto.officeFiledAt),
-        officeName: dto.officeName, officeFileNo: dto.officeFileNo, nextSearchAt: optionalDay(dto.nextSearchAt, true),
+        officeName: dto.officeName, officeFileNo: dto.officeFileNo, nextSearchAt: followUpDay(dto.nextSearchAt, saved?.nextSearchAt),
         updatedById: user.id,
       };
       const row = await tx.enforcement.upsert({ where: { caseId }, create: { caseId, ...data }, update: data });
@@ -132,7 +142,7 @@ export class EnforcementService {
   createAsset(user: AuthUser, caseId: string, dto: CreateEnforcementAssetDto) {
     return this.write(user, caseId, 'เพิ่มทรัพย์ที่พบ', async tx => {
       const asset = await tx.enforcementAsset.create({
-        data: { ...dto, nextAt: optionalDay(dto.nextAt, true), caseId, createdById: user.id },
+        data: { ...dto, nextAt: followUpDay(dto.nextAt), caseId, createdById: user.id },
       });
       await this.syncAsset(tx, asset);
     });
@@ -140,9 +150,9 @@ export class EnforcementService {
 
   updateAsset(user: AuthUser, caseId: string, id: string, dto: UpdateEnforcementAssetDto) {
     return this.write(user, caseId, 'แก้ไขข้อมูลทรัพย์', async tx => {
-      await this.requireAsset(tx, user, caseId, id);
+      const saved = await this.requireAsset(tx, user, caseId, id);
       const asset = await tx.enforcementAsset.update({
-        where: { id, caseId }, data: { ...dto, nextAt: optionalDay(dto.nextAt, true) },
+        where: { id, caseId }, data: { ...dto, nextAt: followUpDay(dto.nextAt, saved.nextAt) },
       });
       await this.syncAsset(tx, asset);
     });

@@ -27,6 +27,9 @@ export type EnforcementAction =
 const field = 'h-[46px] border-[#c9ccc6] bg-white px-[.8rem] text-base sm:text-base';
 const maxAmount = 9_999_999_999_999.99;
 
+/** Today, or a day already saved that has passed, so the form can still be saved unchanged. */
+const followUpMin = (today: string, saved?: string | null) => saved && saved < today ? saved : today;
+
 function afterMonths(today: string, months: number) {
   const [year, month, day] = today.split('-').map(Number);
   const lastDay = daysInMonth(year, month + months);
@@ -168,7 +171,7 @@ export function EnforcementDialog({ action, token, caseId, view, onClose, onSave
             </div>
             <p id="months-hint" className={v2.hint}>นับจากวันนี้ หรือเลือกวันเองด้านล่าง</p>
           </div>
-          <DateField label="วันสืบทรัพย์" className={field} value={nextSearchAt} onChange={event => setNextSearchAt(event.target.value)}
+          <DateField label="วันสืบทรัพย์" className={field} value={nextSearchAt} min={followUpMin(today, view.nextSearchAt)} onChange={event => setNextSearchAt(event.target.value)}
             required={!view.nextSearchAt} hint={view.nextSearchAt ? 'เว้นว่างเพื่อลบนัดและการเตือน' : undefined} />
         </>}
         {action.kind === 'asset' && <>
@@ -183,7 +186,7 @@ export function EnforcementDialog({ action, token, caseId, view, onClose, onSave
               {ENFORCEMENT_ASSET_STATUSES.map(key => <option key={key} value={key}>{ENFORCEMENT_ASSET_STATUS_LABELS[key]}</option>)}
             </SelectField>
           </div>
-          <DateField label="ติดตามอีกครั้งวันที่" name="nextAt" className={field} defaultValue={asset?.nextAt ?? ''} disabled={!track}
+          <DateField label="ติดตามอีกครั้งวันที่" name="nextAt" className={field} min={followUpMin(today, asset?.nextAt)} defaultValue={asset?.nextAt ?? ''} disabled={!track}
             hint={track ? 'ขึ้นในปฏิทินและเตือนให้' : 'ขายหรือถอนแล้ว ระบบจะลบนัดติดตาม'} />
         </>}
         {action.kind === 'recovery' && <>

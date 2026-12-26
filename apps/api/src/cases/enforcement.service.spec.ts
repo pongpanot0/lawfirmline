@@ -33,6 +33,7 @@ function arrange() {
         where.id === caseId && where.firmId === actor.firmId && where.deletedAt === null ? row : null),
     },
     enforcement: {
+      findUnique: jest.fn(async () => row.enforcement && { ...row.enforcement }),
       upsert: jest.fn(async ({ create, update }) => {
         if (!row.enforcement) row.enforcement = { searchEventId: null, nextSearchAt: null, ...defined(create) } as Enforcement;
         else Object.assign(row.enforcement, defined(update));
@@ -112,6 +113,8 @@ function arrange() {
 }
 
 describe('enforcement', () => {
+  // The follow-up days in these tests must stay in the future.
+  beforeEach(() => { jest.useFakeTimers({ now: new Date('2026-12-01T05:00:00Z') }); });
   afterEach(() => jest.useRealTimers());
 
   it.each([
@@ -226,6 +229,20 @@ describe('enforcement', () => {
     expect(db.enforcementAsset.create).not.toHaveBeenCalled();
     expect(db.enforcementRecovery.create).not.toHaveBeenCalled();
     expect(feed.log).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new follow-up day in the past but keeps one that has already passed', async () => {
+    jest.useFakeTimers({ now: new Date('2026-06-09T17:01:00Z') }); // 10 June in Bangkok
+    const { service } = arrange();
+    await expect(service.update(actor, caseId, { nextSearchAt: '2026-06-09' })).rejects.toThrow('วันติดตาม');
+    await expect(service.createAsset(actor, caseId, { ...asset, nextAt: '2026-06-09' })).rejects.toThrow('วันติดตาม');
+    await service.update(actor, caseId, { nextSearchAt: '2026-06-10' });
+    await service.createAsset(actor, caseId, { ...asset, nextAt: '2026-06-10' });
+    jest.setSystemTime(new Date('2026-07-01T05:00:00Z'));
+    await service.update(actor, caseId, { nextSearchAt: '2026-06-10', officeName: 'ก' });
+    await service.updateAsset(actor, caseId, 'a', { nextAt: '2026-06-10', status: 'SEIZED' });
+    await expect(service.update(actor, caseId, { nextSearchAt: '2026-06-11' })).rejects.toThrow('วันติดตาม');
+    await expect(service.updateAsset(actor, caseId, 'a', { nextAt: '2026-06-11' })).rejects.toThrow('วันติดตาม');
   });
 
   it('requires real days and measures today in Bangkok for each past step and recovery', async () => {
