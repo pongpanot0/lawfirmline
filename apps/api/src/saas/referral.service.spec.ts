@@ -1,6 +1,11 @@
 import { planPriceThb, BillingPeriod, SubscriptionPlan } from '@lawfirm/shared';
 import { ReferralService } from './referral.service';
 
+// Like Stripe's list: awaiting it gives the first page only, iterating it walks every page.
+const listed = (...pages: object[][]) => ({
+  then: (resolve: (page: object) => void) => resolve({ data: pages[0] }),
+  async *[Symbol.asyncIterator]() { for (const page of pages) yield* page; },
+});
 const PAID_UNTIL = '2099-03-10T00:00:00.000Z';
 
 describe('ReferralService', () => {
@@ -45,7 +50,7 @@ describe('ReferralService', () => {
         update: jest.fn(async ({ data }: any) => Object.assign(referral, data)),
       },
     };
-    customers = { listBalanceTransactions: jest.fn(async () => ({ data: [] })), createBalanceTransaction: jest.fn(async () => ({ id: 'cbtxn_1' })) };
+    customers = { listBalanceTransactions: jest.fn(() => listed([])), createBalanceTransaction: jest.fn(async () => ({ id: 'cbtxn_1' })) };
     service = new ReferralService(db, { client: { customers } } as any, { getAppUrl: () => 'https://app.test' } as any);
   });
 
@@ -94,7 +99,7 @@ describe('ReferralService', () => {
 
   it('adopts a credit Stripe already holds instead of paying twice', async () => {
     Object.assign(referral, { status: 'APPROVED', referredRewardAt: new Date(), referredCreditId: 'x', referrerRewardAt: new Date(Date.now() - 3_600_000) });
-    customers.listBalanceTransactions.mockResolvedValue({ data: [{ id: 'cbtxn_old', metadata: { referral: 'referral:r1:referrer' } }] });
+    customers.listBalanceTransactions.mockReturnValue(listed([{ id: 'other', metadata: {} }], [{ id: 'cbtxn_old', metadata: { referral: 'referral:r1:referrer' } }]));
     await service.recheck('r1');
     expect(customers.createBalanceTransaction).not.toHaveBeenCalled();
     expect(referral.referrerCreditId).toBe('cbtxn_old');

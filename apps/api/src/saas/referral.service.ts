@@ -176,12 +176,14 @@ export class ReferralService {
     if (!claimed.count) return;
 
     const key = `referral:${id}:${side}`;
-    let credit: { id: string };
+    let credit: { id: string } | undefined;
     try {
       const customers = this.stripe.client.customers;
       // Idempotency keys expire. A credit from an attempt whose answer never reached us is still listed here.
-      const past = await customers.listBalanceTransactions(firm.stripeCustomerId, { limit: 100 });
-      credit = past.data.find((t) => t.metadata?.referral === key) ?? await customers.createBalanceTransaction(
+      for await (const past of customers.listBalanceTransactions(firm.stripeCustomerId, { limit: 100 })) {
+        if (past.metadata?.referral === key) { credit = past; break; }
+      }
+      credit ??= await customers.createBalanceTransaction(
         firm.stripeCustomerId,
         { amount: -satang, currency: 'thb', description: `แนะนำสำนักงานเพื่อน ใช้ฟรี ${REFERRAL_REWARD_MONTHS} เดือน`, metadata: { referral: key } },
         { idempotencyKey: key },

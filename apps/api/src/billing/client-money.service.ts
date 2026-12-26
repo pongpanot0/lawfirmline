@@ -127,7 +127,8 @@ export class ClientMoneyService {
       });
       if (repeated) {
         const same = repeated.caseId === caseId && repeated.kind === dto.kind && dayKey(repeated.occurredAt) === dto.occurredAt
-          && (dto.kind === 'EXPENSE' ? repeated.voidedAt !== null || repeated.expense?.id === dto.expenseId : Number(repeated.amount) === dto.amount)
+          && (dto.kind === 'EXPENSE' ? repeated.expense?.id === dto.expenseId : Number(repeated.amount) === dto.amount && repeated.note === (dto.note || null))
+          && ((dto.kind !== 'DEPOSIT' && dto.kind !== 'REFUND') || repeated.method === dto.method)
           && (dto.kind !== 'INVOICE' || repeated.invoicePayment?.invoiceId === dto.invoiceId);
         if (!same) throw new ConflictException('รายการนี้ถูกบันทึกไปแล้วด้วยข้อมูลอื่น ปิดหน้าต่างแล้วเปิดใหม่');
         return;

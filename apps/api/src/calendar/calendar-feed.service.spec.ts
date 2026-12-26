@@ -1,5 +1,6 @@
 import { FirmRole, SubscriptionPlan } from '@lawfirm/shared';
 import { CaseAccessService } from '../common/services/case-access.service';
+import { PublicCalendarFeedController } from './calendar-feed.controller';
 import { buildIcs, CalendarFeedService, FeedEvent } from './calendar-feed.service';
 
 const event = (over: Partial<FeedEvent> = {}): FeedEvent => ({
@@ -55,6 +56,12 @@ describe('CalendarFeedService', () => {
       { originForSlug: () => 'https://f.samnuan.com' } as any, { get: (key: string) => (key === 'API_PUBLIC_URL' ? 'https://api.test/' : undefined) } as any);
   });
   const file = (url: string) => url.split('/').pop()!;
+
+  it('forbids caching, so a revoked address stops working at once', async () => {
+    const res = { set: jest.fn() };
+    await new PublicCalendarFeedController({ render: async () => 'BEGIN:VCALENDAR' } as any).render('x.ics', res as any);
+    expect(res.set.mock.calls[0][0]['Cache-Control']).toBe('private, no-store');
+  });
 
   it('stores only a hash, and a new link kills the old one', async () => {
     const first = await service.rotate(user, 'MINE');

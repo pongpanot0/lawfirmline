@@ -44,7 +44,7 @@ export class PublicCalendarFeedController {
   async render(@Param('file') file: string, @Res({ passthrough: true }) res: Response) {
     const ics = await this.feeds.render(file);
     // Set after rendering, so a refusal stays an ordinary uncached JSON 404.
-    res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex' });
+    res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
     return ics;
   }
 }

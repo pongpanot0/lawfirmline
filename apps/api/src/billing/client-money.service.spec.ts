@@ -93,6 +93,9 @@ describe('ClientMoneyService', () => {
     await create({ kind: 'DEPOSIT', amount: 500, method: 'CASH' });
     expect((await create({ kind: 'DEPOSIT', amount: 500, method: 'CASH' })).balance).toBe(500);
     await expect(create({ kind: 'DEPOSIT', amount: 900, method: 'CASH' })).rejects.toThrow('ข้อมูลอื่น');
+    await expect(create({ kind: 'DEPOSIT', amount: 500, method: 'TRANSFER' })).rejects.toThrow('ข้อมูลอื่น');
+    await expect(create({ kind: 'DEPOSIT', amount: 500, method: 'CASH', note: 'งวดสอง' })).rejects.toThrow('ข้อมูลอื่น');
+    expect(ledger).toHaveLength(1);
   });
 
   it('rejects a future date', async () => {
@@ -106,6 +109,8 @@ describe('ClientMoneyService', () => {
     expect(view.balance).toBe(5000);
     expect(expense.clientMoneyEntryId).toBeNull();
     expect(view.entries[0]).toMatchObject({ label: 'ค่าส่งหมาย', voidReason: 'บันทึกซ้ำ', canVoid: false, balanceAfter: 5000 });
+    // The voided entry no longer knows its expense, so a repeat cannot be proven the same.
+    await expect(create({ kind: 'EXPENSE', expenseId: 'x2' })).rejects.toThrow('ข้อมูลอื่น');
   });
 
   it('refuses to void a deposit already spent, or an invoice entry', async () => {
