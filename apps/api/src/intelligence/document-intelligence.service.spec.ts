@@ -175,11 +175,6 @@ describe('DocumentIntelligenceService — date extraction', () => {
       ]);
     });
 
-    it('keeps a number whose excerpt has no colour label next to คดี', async () => {
-      reply([{ field: 'redCaseNumber', value: 'ผบ 1/2568', sourceExcerpt: 'หมายเลขแดง ผบ 1/2568' }]);
-      expect(await service.extractFieldsWithAI('หมายเลขแดง ผบ 1/2568')).toHaveLength(1);
-    });
-
     it('still refuses joined digits and a number under the other colour when words are broken', async () => {
       const text = 'คดีห มายเลขดำที่ ผบ 1 234/2568 คดีห มายเลขแดงที่ ผบ 77/2568';
       reply([

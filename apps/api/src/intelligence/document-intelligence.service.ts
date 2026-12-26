@@ -667,8 +667,7 @@ export class DocumentIntelligenceService {
       const number = normalizeCaseNumber(value);
       if (!CASE_NUMBER_REGEX.test(number)) return null;
       const color = field === 'blackCaseNumber' ? 'ดำ' : 'แดง';
-      const labelled = arabicDigits(quote).split(/(?:หมายเลข|เลข)?คดี\s*(?:หมายเลข)?\s*(ดำ|แดง)\s*(?:ที่)?/);
-      const parts = labelled.length > 1 ? labelled : [arabicDigits(rawQuote)];
+      const parts = arabicDigits(quote).split(/(?:หมายเลข|เลข)?คดี\s*(?:หมายเลข)?\s*(ดำ|แดง)\s*(?:ที่)?/);
       // A single line can give both numbers. Check the number under its own label.
       for (let i = 0; i < parts.length; i += 2) {
         if (i && parts[i - 1] !== color) continue;
