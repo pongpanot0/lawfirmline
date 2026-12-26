@@ -49,17 +49,21 @@ export class CourtOutcomePromptScheduler {
       this.center.channelsFor(ids, NotificationCategory.CALENDAR), usersOnLeave(this.prisma, ids, now, true),
     ]);
     const batches = new Map<string, Prompt[]>();
+    // LINE account -> what its owner may be asked about, for the check right before sending.
+    const allowed = new Map<string, Prisma.CalendarEventWhereInput>();
     for (const { userId, firmId, role, user } of members) {
       const to = user.lineUserId;
       if (role === FirmRole.EXTERNAL || !to || !channels.get(userId)?.line || away.has(userId)) continue;
       const batch = batches.get(to) ?? [];
       if (batch.length >= 5) continue;
       const auth = { id: userId, firmId, firmRole: role } as AuthUser;
+      const openCase: Prisma.CaseWhereInput = { ...this.access.getCaseFilterForUser(auth), status: { notIn: ['CLOSED', 'ARCHIVED'] } };
+      allowed.set(to, {
+        ...eventForUserWhere(userId),
+        case: { ...openCase, firm: { members: { some: { userId, role, user: { lineUserId: to } } } } },
+      });
       const events = await this.prisma.calendarEvent.findMany({
-        where: {
-          AND: [pending, eventForUserWhere(userId)],
-          case: { ...this.access.getCaseFilterForUser(auth), status: { notIn: ['CLOSED', 'ARCHIVED'] } },
-        },
+        where: { AND: [pending, eventForUserWhere(userId)], case: openCase },
         select: {
           id: true, updatedAt: true, startAt: true, title: true, courtName: true,
           case: { select: { courtName: true, blackCaseNumber: true, redCaseNumber: true, ownRef: true } },
@@ -101,8 +105,14 @@ export class CourtOutcomePromptScheduler {
         if (claims.get(id)) ready.push(prompt);
       }
       if (!ready.length) continue;
-      const sent = await this.line.push(to, ready.map(p => p.card)).catch(() => false);
-      if (sent) ready.forEach(p => delivered.add(p.id));
+      // Sending to everyone takes a while: access, role or the LINE link may be gone by now.
+      const still = new Set((await this.prisma.calendarEvent.findMany({
+        where: { ...allowed.get(to), id: { in: ready.map(p => p.id) } }, select: { id: true },
+      }).catch(() => [])).map(e => e.id));
+      const sending = ready.filter(p => still.has(p.id));
+      if (!sending.length) continue;
+      const sent = await this.line.push(to, sending.map(p => p.card)).catch(() => false);
+      if (sent) sending.forEach(p => delivered.add(p.id));
       else this.logger.warn('LINE court result prompt push failed');
     }
     for (const [id, prompt] of claims) {

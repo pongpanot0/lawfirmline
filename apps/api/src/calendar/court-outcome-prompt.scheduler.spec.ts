@@ -80,6 +80,32 @@ describe('CourtOutcomePromptScheduler', () => {
     expect(db.calendarEvent.updateMany).not.toHaveBeenCalled();
   });
 
+  it('checks access again right before sending, and frees the hearing for someone who still has it', async () => {
+    db.firmMember.findMany.mockResolvedValue([member, { ...member, userId: 'v', user: { lineUserId: 'V' } }]);
+    db.calendarEvent.findMany.mockImplementation(async ({ where }: any) =>
+      // After selection, u loses the case.
+      where.id && where.case.firm.members.some.userId === 'u' ? [] : [event]);
+    await scheduler.processPrompts(now);
+    expect(line.push.mock.calls.map(([to]: any) => to)).toEqual(['V']);
+    const recheck = db.calendarEvent.findMany.mock.calls.map(([q]: any) => q.where).find((w: any) => w.id);
+    expect(recheck).toMatchObject({
+      id: { in: ['e'] }, OR: expect.arrayContaining([{ assignees: { some: { userId: 'u' } } }]),
+      case: { firmId: 'f', OR: [{ leadLawyerId: 'u' }], firm: { members: { some: { userId: 'u', role: 'LAWYER', user: { lineUserId: 'L' } } } } },
+    });
+
+    db.firmMember.findMany.mockResolvedValue([member]);
+    claimed.clear();
+    await scheduler.processPrompts(now);
+    expect(line.push).toHaveBeenCalledTimes(1);
+    expect(claimed.size).toBe(0);
+
+    // A failed check sends nothing and leaves the hearing to be asked about next time.
+    db.calendarEvent.findMany.mockImplementation(async ({ where }: any) => { if (where.id) throw new Error('db'); return [event]; });
+    await scheduler.processPrompts(now);
+    expect(line.push).toHaveBeenCalledTimes(1);
+    expect(claimed.size).toBe(0);
+  });
+
   it('releases on push failure, but not if one co-counsel received it', async () => {
     line.push.mockRejectedValueOnce(new Error('failed'));
     await scheduler.processPrompts(now);
