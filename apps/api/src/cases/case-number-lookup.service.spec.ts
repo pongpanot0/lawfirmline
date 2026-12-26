@@ -24,6 +24,7 @@ describe('case number lookup', () => {
     const row = {
       firmId: user.firmId, leadLawyerId: user.id, deletedAt: null, id: 'open', ownRef: 'A', title: 'visible',
       blackCaseNumber: 'ผ.บ. ๑ / ๒๕๖๙', redCaseNumber: null, proceedings: [],
+      courtName: 'ศาลแพ่ง', leadLawyer: { firstName: 'สมใจ', lastName: 'ตัวอย่าง' },
     };
     const rows = [row, { ...row, id: 'foreign', firmId: 'other' }, { ...row, id: 'hidden', leadLawyerId: 'other' },
       { ...row, id: 'deleted', deletedAt: new Date() }];
@@ -33,12 +34,25 @@ describe('case number lookup', () => {
       return rows.filter(r => r.firmId === scope.firmId && r.deletedAt === scope.deletedAt &&
         scope.OR.some((condition: { leadLawyerId?: string }) => condition.leadLawyerId === r.leadLawyerId));
     });
-    expect(await service.lookup(user, 'ผบ1/2569')).toEqual([{ id: 'open', ownRef: 'A', title: 'visible' }]);
+    expect(await service.lookup(user, 'ผบ1/2569')).toEqual([
+      { id: 'open', ownRef: 'A', title: 'visible', courtName: 'ศาลแพ่ง', leadLawyerName: 'สมใจ ตัวอย่าง' },
+    ]);
+  });
+
+  it('names the court that issued the matching number, not the current court', async () => {
+    const { service, findMany } = arrange();
+    findMany.mockResolvedValue([{
+      id: 'a', ownRef: 'A', title: 'คดี', leadLawyer: { firstName: 'สมใจ', lastName: '' }, courtName: 'ศาลอุทธรณ์', blackCaseNumber: 'อ9/2569', redCaseNumber: null,
+      proceedings: [{ courtName: 'ศาลจังหวัด', blackCaseNumber: 'ผบ1/2569', redCaseNumber: null }],
+    }]);
+    expect(await service.lookup(user, 'ผบ1/2569')).toEqual([
+      expect.objectContaining({ id: 'a', courtName: 'ศาลจังหวัด', leadLawyerName: 'สมใจ' }),
+    ]);
   });
 
   it('matches red and earlier court numbers once per case and caps after exact matching', async () => {
     const { service, findMany } = arrange();
-    const row = { redCaseNumber: 'พ12/69', title: 'คดี', ownRef: 'A', proceedings: [] };
+    const row = { redCaseNumber: 'พ12/69', title: 'คดี', ownRef: 'A', proceedings: [], leadLawyer: { firstName: 'สมใจ', lastName: 'ตัวอย่าง' } };
     findMany.mockResolvedValue([
       { ...row, id: 'partial', redCaseNumber: 'พ112/69' },
       { ...row, id: 'trial', redCaseNumber: null, proceedings: [row, row] },

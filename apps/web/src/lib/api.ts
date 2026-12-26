@@ -2417,6 +2417,9 @@ export const api = {
     return request<CaseListItem[]>(`/cases${qs ? `?${qs}` : ''}`, { token });
   },
 
+  lookupCaseNumber: (token: string, number: string) =>
+    request<(Pick<CaseItem, 'id' | 'ownRef' | 'title'> & { courtName: string | null; leadLawyerName: string })[]>(`/cases/lookup-number?number=${encodeURIComponent(number)}`, { token }),
+
   getCase: (token: string, id: string) =>
     request<CaseDetail>(`/cases/${id}`, { token }),
 
@@ -3646,7 +3649,7 @@ export const api = {
   analyzeDraftFiles: (token: string, files: File[]) => {
     const body = new FormData();
     files.forEach((file) => body.append('files', file));
-    return request<BatchAnalysisResult>('/documents/analyze-batch', { method: 'POST', token, ai: true, body });
+    return request<BatchAnalysisResult>('/documents/analyze-batch', { method: 'POST', token, ai: true, silent: true, body });
   },
 
   analyzeExistingDocument: (token: string, caseId: string, documentId: string) =>
@@ -4581,6 +4584,11 @@ export interface LineLinkCodeResponse {
 
 /** A case field the document analysis can offer a value for. */
 export type SuggestibleField =
+  | 'blackCaseNumber'
+  | 'redCaseNumber'
+  | 'filedAt'
+  | 'plaintiffNames'
+  | 'defendantNames'
   | 'title'
   | 'opposingParty'
   | 'courtName'
@@ -4610,7 +4618,7 @@ export type SuggestibleField =
  */
 export interface FieldSuggestion {
   field: SuggestibleField;
-  /** ISO instant for dates, a plain decimal for amounts, otherwise the text. */
+  /** YYYY-MM-DD for filedAt, ISO instant for other dates, decimal for amounts, newline-separated party names. */
   value: string;
   sourceFilename: string | null;
   sourceExcerpt: string;
