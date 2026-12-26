@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePathname, useSegments } from 'expo-router';
 import { useAuth } from '@/api/auth';
 import { isFeedbackEligible, patternFromSegments, shouldShowFeedback } from '@/lib/app-feedback';
+import { claimPrompt, promptCount, releasePrompt } from '@/lib/prompt-slot';
 import { PageFeedbackSheet } from './PageFeedbackSheet';
 
 function day() {
@@ -21,6 +22,7 @@ export function PageFeedbackHost() {
     setSheetRoute(null);
     if (!user?.id || user.firmRole === 'EXTERNAL' || !isFeedbackEligible(segments, path)) return;
     let active = true;
+    const promptsAtEntry = promptCount();
     const pattern = patternFromSegments(segments, path);
     const prefix = `app-feedback:${user.id}:${user.firmId ?? ''}`;
     const key = `${prefix}:${pattern}`;
@@ -38,6 +40,7 @@ export function PageFeedbackHost() {
           const lastDay = await AsyncStorage.getItem(daily);
           const now = Date.now();
           if (!active || !shouldShowFeedback(record.visits, record.asked ?? null, lastDay, now, day(), false)) return;
+          if (promptCount() !== promptsAtEntry || !claimPrompt('feedback')) return;
           // Show first, then record: leaving mid-write must not spend the quota on a sheet nobody saw.
           setSheetRoute(pattern);
           await AsyncStorage.setItem(key, JSON.stringify({ visits: record.visits, asked: now }));
@@ -51,8 +54,14 @@ export function PageFeedbackHost() {
     return () => {
       active = false;
       clearTimeout(timer);
+      releasePrompt('feedback');
     };
   }, [path, segmentKey, user?.id, user?.firmId, user?.firmRole]);
 
-  return sheetRoute ? <PageFeedbackSheet route={sheetRoute} onClose={() => setSheetRoute(null)} /> : null;
+  function close() {
+    setSheetRoute(null);
+    releasePrompt('feedback');
+  }
+
+  return sheetRoute ? <PageFeedbackSheet route={sheetRoute} onClose={close} /> : null;
 }
