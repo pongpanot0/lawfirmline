@@ -106,6 +106,29 @@ describe('CourtOutcomePromptScheduler', () => {
     expect(claimed.size).toBe(0);
   });
 
+  it('a database error on one hearing neither stops the others nor leaves them claimed', async () => {
+    const update = db.calendarEvent.updateMany.getMockImplementation();
+    const failOnce = (match: (q: any) => boolean) => {
+      let failed = false;
+      db.calendarEvent.updateMany.mockImplementation(async (q: any) => {
+        if (!failed && match(q)) { failed = true; throw new Error('db'); }
+        return update(q);
+      });
+    };
+    db.calendarEvent.findMany.mockResolvedValue([event, { ...event, id: 'e2' }]);
+
+    failOnce(q => q.where.id === 'e2' && !!q.data.outcomeAskedAt);
+    await scheduler.processPrompts(now);
+    expect(line.push.mock.calls[0][1]).toHaveLength(1);
+    expect([...claimed]).toEqual(['e']);
+
+    claimed.clear();
+    line.push.mockResolvedValue(false);
+    failOnce(q => q.where.id === 'e' && q.data.outcomeAskedAt === null);
+    await scheduler.processPrompts(now);
+    expect([...claimed]).toEqual(['e']);
+  });
+
   it('releases on push failure, but not if one co-counsel received it', async () => {
     line.push.mockRejectedValueOnce(new Error('failed'));
     await scheduler.processPrompts(now);

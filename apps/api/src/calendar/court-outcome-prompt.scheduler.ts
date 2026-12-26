@@ -90,7 +90,13 @@ export class CourtOutcomePromptScheduler {
     // One claim per event even with co-counsel. Keep the claim if anyone received it.
     const claims = new Map<string, Prompt | null>();
     const delivered = new Set<string>();
+    // Nothing below may throw: hearings already claimed would never be asked about again.
+    const failed = (what: string) => (err: unknown) => {
+      this.logger.warn(`LINE court result prompt: ${what} failed: ${err instanceof Error ? err.message : err}`);
+    };
     for (const [to, batch] of batches) {
+      const mayAsk = allowed.get(to);
+      if (!mayAsk) continue;
       const ready: Prompt[] = [];
       for (const prompt of batch) {
         const { id, firmId, updatedAt } = prompt;
@@ -99,16 +105,17 @@ export class CourtOutcomePromptScheduler {
             where: { ...pending, id, updatedAt, case: { firmId, deletedAt: null } },
             // A notification must not invalidate an open court-day editor.
             data: { outcomeAskedAt: now, updatedAt },
-          });
-          claims.set(id, claim.count === 1 ? prompt : null);
+          }).catch(failed('claim'));
+          claims.set(id, claim?.count === 1 ? prompt : null);
         }
         if (claims.get(id)) ready.push(prompt);
       }
       if (!ready.length) continue;
       // Sending to everyone takes a while: access, role or the LINE link may be gone by now.
-      const still = new Set((await this.prisma.calendarEvent.findMany({
-        where: { ...allowed.get(to), id: { in: ready.map(p => p.id) } }, select: { id: true },
-      }).catch(() => [])).map(e => e.id));
+      const permitted = await this.prisma.calendarEvent.findMany({
+        where: { ...mayAsk, id: { in: ready.map(p => p.id) } }, select: { id: true },
+      }).catch(failed('access check'));
+      const still = new Set(permitted?.map(e => e.id));
       const sending = ready.filter(p => still.has(p.id));
       if (!sending.length) continue;
       const sent = await this.line.push(to, sending.map(p => p.card)).catch(() => false);
@@ -120,7 +127,7 @@ export class CourtOutcomePromptScheduler {
       await this.prisma.calendarEvent.updateMany({
         where: { id, outcomeAskedAt: now, case: { firmId: prompt.firmId } },
         data: { outcomeAskedAt: null },
-      });
+      }).catch(failed(`release of ${id}`));
     }
   }
 }
