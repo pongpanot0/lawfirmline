@@ -9,6 +9,25 @@ export class LineConversationStoreService {
   private readonly logger = new Logger(LineConversationStoreService.name);
   private readonly sessions = new Map<string, ConversationSession>();
 
+  // Redelivery can outlive the prompt, including after a successful save.
+  private readonly photos = new Map<string, number>();
+
+  acceptPhoto(messageId: string): boolean {
+    if (this.photos.has(messageId)) return false;
+    this.photos.set(messageId, Date.now());
+    return true;
+  }
+
+  /** The photo was never handled, so its redelivery must be accepted. */
+  forgetPhoto(messageId: string): void {
+    this.photos.delete(messageId);
+  }
+
+  // Target-only updates keep the same data. A new step or replacement photo does not.
+  current(session: ConversationSession): boolean {
+    return this.get(session.lineUserId)?.data === session.data;
+  }
+
   start(session: Omit<ConversationSession, 'createdAt' | 'updatedAt'>): ConversationSession {
     const now = Date.now();
     const full: ConversationSession = { ...session, createdAt: now, updatedAt: now };
@@ -41,6 +60,9 @@ export class LineConversationStoreService {
   @Cron(CronExpression.EVERY_5_MINUTES)
   pruneExpired(): void {
     const now = Date.now();
+    for (const [id, at] of this.photos) {
+      if (now - at > SESSION_TTL_MS) this.photos.delete(id);
+    }
     let pruned = 0;
     for (const [key, session] of this.sessions.entries()) {
       if (now - session.updatedAt > SESSION_TTL_MS) {

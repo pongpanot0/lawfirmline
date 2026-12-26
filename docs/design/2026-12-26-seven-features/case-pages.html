@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>สำนวน · เปิดคดี การเงิน และบังคับคดี</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Trirong:wght@600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root { --paper:#f4f1ea; --surface:#fffdfa; --ink:#142e43; --muted:#52616b; --rule:#e2e0d8; --brass:#8b6d32; --ok:#227052; --okbg:#e6f3ec; --warn:#6b4f0b; --warnbg:#fbf3e0; --err:#a83232; --errbg:#fbeaea; }
+  body { font-family: "Noto Sans Thai", system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+  .display { font-family: "Trirong", "Noto Sans Thai", serif; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; min-height:44px; padding:0 1rem; border-radius:8px; font-weight:600; font-size:.95rem; }
+  .btn-primary { background: var(--ink); color: #fffdfa; }
+  .btn-ok { background: var(--ok); color: #fff; }
+  .btn-outline { border:1px solid #c9ccc6; background:#fff; color: var(--ink); }
+  .btn-ghost { color: var(--muted); }
+  .chip { display:inline-flex; align-items:center; gap:.4rem; padding:.45rem .9rem; border-radius:999px; background:#eeebe3; font-size:.85rem; }
+  .tab { padding: .9rem 1.1rem; font-weight:600; color: var(--muted); border-bottom: 3px solid transparent; white-space:nowrap; }
+  .tab.active { color: var(--ink); border-color: var(--ink); }
+  .count { margin-left:.4rem; padding:.1rem .55rem; border-radius:999px; background:#e7e4dc; font-size:.75rem; }
+  .count.alert { background: var(--errbg); color: var(--err); }
+  .label { font-size:.8rem; color: var(--muted); }
+  .field { margin-top:.25rem; width:100%; min-height:46px; border:1px solid #c9ccc6; border-radius:8px; background:#fff; padding:.55rem .8rem; }
+  .field.invalid { border:2px solid var(--err); background:#fffafa; }
+  .error { margin-top:.35rem; font-size:.85rem; color: var(--err); font-weight:600; }
+  .flabel { font-weight:600; }
+  .opt { border:1px solid #7d847e; background:#fff; color: var(--ink); }
+  .opt.on { border:2px solid var(--ink); background:#e9eef3; }
+  .lucide-i { width:1.1em; height:1.1em; display:inline-block; vertical-align:-.18em; stroke-width:2; }
+  .hint { margin-top:.3rem; font-size:.82rem; color: var(--muted); line-height:1.45; }
+  [data-scene] { display:none; }
+  [data-scene].show { display:block; }
+  .card { box-shadow:0 4px 16px rgba(20,46,67,.06) }
+  .btn,.chip,.pill,nav[data-tabs] a,.nowrap,.hdr header .rounded-full {white-space:nowrap}
+  .btn,button {min-height:44px; min-width:44px}
+  .btn.opt,.field {height:46px}
+  .field {min-width:0; color:var(--ink)}
+  .field::placeholder {color:#65717a}
+  .field.flex {padding-block:0}
+  select.field {cursor:pointer}
+  .btn {line-height:1.55}
+  .pill {display:inline-flex;align-items:center;gap:5px;border-radius:999px;font-size:14px;font-weight:600;padding:.25rem .75rem}
+  .ok {color:var(--ok);background:var(--okbg)}
+  .warn {color:var(--warn);background:var(--warnbg)}
+  .info {background:#e6eef7;color:#2b5a8a}
+  .amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .hdr header button[aria-label] {height:44px;width:44px}
+  .hdr header a,main section>a,.ref a,.remind {display:inline-flex;gap:6px;align-items:center;min-height:44px;margin-block:-10px;min-width:44px}
+  .hdr header a {margin-block:0}
+  .hdr header .pt-5 {padding-top:16px}
+  .hdr header .mt-3.flex.items-start {margin-top:8px}
+  aside nav div {position:relative}
+  aside nav div::before {position:absolute;content:'';inset:-4px 0}
+  .review-line {display:grid;grid-template-columns:155px 1fr 118px;gap:12px;align-items:center;padding:14px 0}
+  .review-line+.review-line,.ledger-row,.asset-row {border-top:1px solid var(--rule)}
+  .review-line .hint {margin-top:2px}
+  .source {font-size:14px;color:var(--muted);line-height:1.55}
+  .review-action {text-align:center}
+  .review-action .btn {width:100%}
+  input[type=radio] {width:19px;height:19px;accent-color:var(--ink);flex-shrink:0}
+  .ledger-row,.asset-row {display:grid;align-items:center;column-gap:16px;padding:14px 20px;font-size:15px}
+  .ledger-row {grid-template-columns:130px 1fr 155px 120px 120px}
+  .asset-row {grid-template-columns:1fr 180px 180px 150px}
+  .table-head {font-size:13px;color:var(--muted);background:#f8f7f3;padding-block:10px;font-weight:600}
+  .cancelled .desc b,.cancelled .movement {text-decoration:line-through;color:var(--muted)}
+  .is-dialog.show {position:relative;display:grid;place-items:center;min-height:100vh;padding:16px}
+  .backdrop {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .is-dialog::before {content:'';position:absolute;inset:0;background:rgba(16,29,42,.45);z-index:20}
+  body:has(.is-dialog.show) aside {position:relative}
+  body:has(.is-dialog.show) aside::after {content:'';position:absolute;inset:0;background:rgba(16,29,42,.45)}
+  .dialog {position:relative;z-index:30;width:100%;max-width:36rem;min-width:0}
+  @media(min-width:768px){.dialog {transform:translateX(-120px)}}
+  .dialog .choice {display:flex;align-items:center;border-radius:.5rem;gap:12px;padding:12px 14px;border:1px solid #c9ccc6;background:white}
+  .choice:has(input:checked) {background:#e9eef3;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .choice:has(input:disabled) {color:var(--muted);background:#f4f3ef;border-color:var(--rule)}
+  .choice .hint {margin-top:2px}
+  .choice .amount {margin-left:auto}
+  @media(max-width:1180px) {
+    nav[data-tabs] {grid-template-columns:repeat(8,calc((100% - 8px)/3));scrollbar-width:none;scroll-snap-type:x mandatory}
+    nav[data-tabs] a {scroll-snap-align:start; padding-inline:1px}
+  }
+  @media(max-width:767px) {
+    .hdr header ol {grid-template-columns:repeat(4,1fr);row-gap:12px}
+    .hdr header ol li>div.mt-2 {margin-top:5px}
+    .hdr header ol li>div.mt-2:has(svg) {display:flex;flex-direction:column;align-items:center;gap:2px}
+    .hdr header ol li>div.mt-2 svg {height:13px}
+    [data-scene^="enforcement"] .hdr header ol li:nth-child(n+7)>div.mt-2 {padding-top:15px}
+    nav[data-tabs] {scroll-padding-inline:6px}
+    .hdr header h1 {font-size:28px;line-height:1.5}
+    .hdr header .flex.flex-wrap.gap-2:has(>.btn) {display:grid;grid-template-columns:1fr 1fr}
+    nav[data-tabs] a span.mt-1 {font-size:14px}
+    .create {padding:24px 20px}
+    .create .card,.create .submit {padding:20px}
+    .create .ref {width:100%}
+    .create h2 {line-height:1.5}
+    .create .submit .btn,.bulk .btn {width:100%}
+    .create .btn.opt {padding-inline:6px}
+    .create .field {padding-inline:10px}
+    .create .pair {grid-template-columns:1fr}
+    .review-line {grid-template-columns:1fr auto;gap:5px 8px;align-items:start;padding:16px 0}
+    .review-line>.field-name {align-self:center;font-size:14px;color:var(--muted)}
+    .review-line>.found {grid-column:1/-1;grid-row:2}
+    .review-action {grid-area:1/2;align-self:center}
+    .review-action .btn {padding-inline:12px;font-size:14px}
+    .review-line:not(.conflict)>.field-name {align-self:end}
+    .review-line:not(.conflict) .found {display:contents}
+    .review-line:not(.conflict) .found strong {grid-area:2/1}
+    .review-line:not(.conflict) .found .source {grid-area:3/1/4/3}
+    .review-line:not(.conflict) .review-action {grid-area:1/2/3/3}
+    .review-action .hint {font-size:12px}
+    .review-action .btn {width:100px}
+    .review-line.conflict {display:flex;flex-direction:column;align-items:stretch;gap:10px}
+    .conflict .field-name {align-self:start}
+    .conflict .review-action {align-self:stretch}
+    .ledger-row,.asset-row {grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:16px;font-size:14px}
+    .ledger-row .date {grid-area:1/1;font-size:13px;color:var(--muted)}
+    .ledger-row .desc {grid-area:2/1}
+    .ledger-row .who {grid-area:3/1;color:var(--muted);font-size:13px}
+    .ledger-row .movement {grid-area:2/2;text-align:right}
+    .ledger-row .balance {grid-area:3/2;font-size:13px;color:var(--muted)}
+    .ledger-row .reason {grid-area:4/1/5/3}
+    .asset-row .asset {grid-area:1/1}
+    .asset-row .status {grid-area:1/2;align-self:start;text-align:right}
+    .asset-row .estimate {grid-area:2/1;text-align:left}
+    .asset-row .follow {grid-area:2/2;text-align:right}
+    .table-head {display:none}
+    .figures {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .figures .card {padding:14px}
+    .figures .text-2xl {font-size:22px}
+    .money-actions.flex {display:grid;grid-template-columns:1fr 1fr;width:100%}
+    .money-actions .btn,.top .btn,.lower .btn,.dialog .btn {padding-inline:10px}
+    .money-actions .btn {font-size:14px}
+    .lower li {gap:10px;flex-wrap:wrap}
+    .lower .rounded-full {font-size:13px;padding-inline:9px;white-space:nowrap}
+    .lower .px-5,.dialog .px-6 {padding-inline:16px}
+    .dialog .choice {padding:12px;gap:9px;font-size:15px}
+    .dialog h2 {font-size:19px}
+    .dialog .summary {font-size:15px}
+    .dialog .choice:has(input:disabled){align-items:flex-start}
+    .dialog .choice input {margin-top:2px}
+  }
+</style>
+</head>
+<body>
+<div class="flex min-h-screen">
+  <aside class="hidden w-60 shrink-0 bg-[#101d2a] text-[#f4f0e7] md:block">
+    <div class="flex h-16 items-center gap-3 border-b border-[#334657] px-4"><div class="grid h-9 w-9 place-items-center rounded bg-[#f4f0e7] font-bold text-[#142e43]">S</div><div><div class="display text-lg leading-none">Samnuan</div><div class="text-[11px] text-[#b1bec9]">จัดการเวิร์กโฟลว์และงานสำนักงาน</div></div></div>
+    <nav class="space-y-1 p-3 text-sm text-[#b1bec9]"><div class="px-3 py-2">ภาระงานทีม</div><div class="px-3 py-2">ศูนย์ปฏิบัติงาน</div><div class="px-3 py-2">งาน</div><div class="rounded bg-[#243c50] px-3 py-2 text-white">เรื่องและคดี</div><div class="px-3 py-2">ลูกค้า</div><div class="px-3 py-2">ตารางศาล</div><div class="px-3 py-2">เอกสาร</div><div class="px-3 py-2">ค่าใช้จ่าย</div></nav>
+  </aside>
+  <main class="min-w-0 flex-1">
+<template id="header">
+  <header class="border-b border-[var(--rule)] bg-[var(--surface)]">
+    <div class="mx-auto max-w-6xl px-6 pt-5">
+      <div class="flex items-center justify-between text-sm"><a class="text-[var(--muted)]">{i:arrow-left} เรื่องและคดี</a><span class="flex items-center gap-2"><span class="hint !mt-0">ดูวิธีใช้</span><button class="grid h-9 w-9 place-items-center rounded-full border text-[var(--muted)]" aria-label="หน้านี้ใช้ทำอะไร">{i:circle-help}</button></span></div>
+      <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div class="min-w-0 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2 text-sm"><span class="rounded bg-[#eeebe3] px-3 py-1 font-mono">{ref}</span><span class="rounded-full px-3 py-1 font-semibold {statusClass}">{status}</span></div>
+          <h1 class="display mt-2 text-[32px] leading-snug">{title}</h1>
+          <div class="mt-3 flex flex-wrap gap-2">{chips}</div>
+        </div>
+        <div><div class="flex flex-wrap gap-2"><button class="btn btn-outline">{i:plus} เพิ่มงาน</button><button class="btn btn-outline">{i:plus} เพิ่มนัด</button><button class="btn btn-outline">{i:upload} แนบเอกสาร</button><button class="btn btn-outline">{i:ellipsis} อื่น ๆ</button></div><p class="hint max-w-[44rem]">เพิ่มงาน = มอบงานให้ทีม · เพิ่มนัด = ระบบเตือนก่อนวันนัด · แนบเอกสาร = เก็บเข้าแฟ้มคดี · อื่น ๆ = เปลี่ยนขั้น ปิดคดี พิมพ์ปกแฟ้ม</p></div>
+      </div>
+      <p class="mt-6 text-xs text-[var(--muted)]"><b class="text-[var(--ink)]">ขั้นตอนของคดี</b> · สีเขียว = ผ่านแล้ว · สีน้ำเงินเข้ม = ขั้นปัจจุบัน</p><ol class="mt-2 grid grid-cols-8 gap-1 pb-5 text-center text-xs">{steps}</ol>
+    </div>
+  </header>
+</template>
+<section data-scene="efiling-start" class="create mx-auto max-w-6xl px-8 py-8">
+  <a class="text-sm text-[var(--muted)]">{i:arrow-left} เรื่องและคดี</a>
+  <div class="mt-3 flex flex-wrap items-end justify-between gap-4">
+    <div><h1 class="display text-[34px]">เปิดคดีใหม่</h1><p class="text-[var(--muted)]">กรอกแค่ช่องที่มีดอกจัน (*) ก็เปิดคดีได้ ข้อมูลอื่นเพิ่มทีหลังได้</p></div>
+    <div class="ref rounded-xl bg-[#eeebe3] px-5 py-3"><div class="label">เลขอ้างอิงสำนักงาน</div><div class="flex items-center gap-3"><span class="text-2xl font-bold">TSBREF25690013</span><a class="text-sm underline">แก้ไข</a></div><div class="hint">ระบบออกเลขให้อัตโนมัติ</div></div>
+  </div><section class="card mt-6 p-7 shadow-[0_6px_20px_rgba(20,46,67,.06)]"><h2 class="text-xl font-bold">มีคำฟ้องหรือเอกสารจาก <span class="nowrap">e-Filing ไหม</span></h2>
+<p class="mt-1 text-[var(--muted)]">แนบไฟล์ PDF แล้วให้ AI ช่วยอ่าน คุณตรวจทุกช่องก่อนใช้ หรือข้ามไปกรอกเองได้</p>
+<div class="mt-5 rounded-xl border-2 border-dashed border-[#b9bfb8] p-5 text-center">
+  <div class="flex flex-wrap justify-center items-center gap-2 font-semibold">{i:upload} ลากไฟล์มาวาง หรือ <a class="underline inline-flex items-center min-h-[44px] -my-2">เลือกไฟล์</a></div>
+  <p class="hint">แนบไฟล์ PDF เพื่อเก็บไว้ในแฟ้มคดี</p>
+</div>
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3"><div class="flex flex-wrap gap-3 items-center"><span class="inline-flex items-center gap-2">{i:file-text} <b>คำฟ้อง.pdf</b> 8 หน้า</span><span class="text-sm font-semibold text-[var(--ok)]">{i:check} แนบแล้ว</span></div>
+<div class="flex items-center gap-3 max-md:w-full max-md:justify-between"><span class="hint !mt-0">ใช้ 1 เครดิต AI</span><button class="btn btn-primary">{i:sparkles} อ่านเอกสาร</button></div></div></section><section class="card mt-6 p-7 shadow-[0_6px_20px_rgba(20,46,67,.06)]">
+ <div class="flex items-center justify-between gap-2"><div><h2 class="text-xl font-bold">ข้อมูลที่ต้องมี</h2><p class="hint">4 ช่องนี้พอสำหรับเปิดคดี</p></div></div>
+ <div class="mt-5 grid gap-x-8 gap-y-6 md:grid-cols-2">
+ <label><span class="flabel">ประเภทคดี *</span><select class="field"><option>คดีแพ่ง (ผิดสัญญาซื้อขาย)</option></select></label>
+ <label><span class="flabel">ชื่อคดี *</span><input class="field" value="ผิดสัญญาซื้อขาย — นายสมชาย ใจดี"><p class="hint">ระบบตั้งชื่อจากประเภทคดีและลูกความ แก้ได้</p></label>
+ <label><span class="flabel">ลูกความ</span> <span class="label">(ไม่บังคับ)</span><input class="field" placeholder="พิมพ์ชื่อเพื่อค้นหา" value=""><p class="hint">ถ้าไม่พบในรายชื่อ ระบบจะเสนอให้เพิ่มลูกความใหม่</p></label>
+ <div><span class="flabel">ทนายผู้รับผิดชอบ *</span><div class="field flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-[#243c50] text-xs text-white">สต</span><b>สมใจ ตัวอย่าง (ฉัน)</b><span class="label">· มีคดีอยู่ 3</span></div></div>
+ <div><span class="flabel">ทีมคดี</span> <span class="label">(ไม่บังคับ · เลือกได้หลายคน)</span><div class="field flex items-center gap-2"><span class="chip">สมศรี ตัวอย่าง</span><span class="text-[var(--muted)]">{i:plus} เพิ่ม</span></div><p class="hint">คนในทีมเห็นคดีนี้ ติ๊กงานได้ และได้รับแจ้งเตือน</p></div>
+ <fieldset><legend class="flabel">คดีนี้ฟ้องแล้วหรือยัง *</legend><div class="mt-1 grid grid-cols-2 gap-2"><span class="btn opt">ยังไม่ฟ้อง</span><span class="btn opt on">{i:check} อยู่ในศาลแล้ว</span></div><p class="hint">ระบุขั้นในศาล ชื่อศาล และหมายเลขคดีดำ</p></fieldset>
+ <label><span class="flabel">ตอนนี้อยู่ขั้นไหนในศาล *</span><select class="field"><option>ยื่นฟ้อง</option></select></label>
+ <div class="pair grid grid-cols-2 gap-4"><label><span class="flabel">ศาล *</span><select class="field"><option>เลือกศาล</option></select></label><label><span class="flabel">หมายเลขคดีดำ *</span><input class="field" value="" placeholder="เช่น ผบ 1284/2569"></label></div>
+
+ </div></section>
+ <div class="submit mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-[var(--surface)] px-6 py-4">
+ <div><span class="font-semibold">เลือกศาลและกรอกหมายเลขคดีดำ</span><p class="hint">กด “เปิดคดี” แล้วระบบจะสร้างแฟ้มคดี ตรวจผลประโยชน์ขัดกัน และแจ้งทีมให้</p></div>
+ <button class="btn btn-primary px-8 text-base opacity-60" disabled>เปิดคดี</button></div></section>
+<section data-scene="efiling-review" class="create mx-auto max-w-6xl px-8 py-8">
+  <a class="text-sm text-[var(--muted)]">{i:arrow-left} เรื่องและคดี</a>
+  <div class="mt-3 flex flex-wrap items-end justify-between gap-4">
+    <div><h1 class="display text-[34px]">เปิดคดีใหม่</h1><p class="text-[var(--muted)]">กรอกแค่ช่องที่มีดอกจัน (*) ก็เปิดคดีได้ ข้อมูลอื่นเพิ่มทีหลังได้</p></div>
+    <div class="ref rounded-xl bg-[#eeebe3] px-5 py-3"><div class="label">เลขอ้างอิงสำนักงาน</div><div class="flex items-center gap-3"><span class="text-2xl font-bold">TSBREF25690013</span><a class="text-sm underline">แก้ไข</a></div><div class="hint">ระบบออกเลขให้อัตโนมัติ</div></div>
+  </div><section class="card mt-6 p-7 shadow-[0_6px_20px_rgba(20,46,67,.06)]"><div class="flex flex-wrap justify-between items-center gap-4"><div><h2 class="text-xl font-bold">มีคำฟ้องหรือเอกสารจาก <span class="nowrap">e-Filing ไหม</span></h2><div class="mt-2 text-sm text-[var(--muted)]"><span class="inline-flex items-center gap-2">{i:file-text} <b>คำฟ้อง.pdf</b> 8 หน้า</span></div></div>
+<div class="bulk max-md:hidden text-right"><button class="btn btn-primary">{i:check-check} ใช้ค่าที่ยังว่าง (4 ช่อง)</button><p class="hint">ไม่รวมค่าที่เอกสารไม่ตรงกัน</p></div></div>
+<div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2"><b>เราว่าความให้</b><div class="grid grid-cols-2 gap-2 max-md:w-full"><span class="btn opt on">{i:check} โจทก์</span><span class="btn opt">จำเลย</span></div><p class="hint !mt-0">ใช้ชื่อโจทก์เป็นลูกความ และชื่อจำเลยเป็นคู่กรณี</p></div>
+<div class="bulk mt-4 md:hidden"><button class="btn btn-primary">{i:check-check} ใช้ค่าที่ยังว่าง (4 ช่อง)</button><p class="hint">ไม่รวมค่าที่เอกสารไม่ตรงกัน</p></div>
+<p class="hint mt-5 border-b border-[var(--rule)] pb-3">ตรวจข้อความต้นฉบับแล้วกด “ใช้ค่านี้” เพื่อเติมทีละช่องในแบบฟอร์มด้านล่าง</p>
+<div class="review-line"><b class="field-name">ศาล</b><div class="found"><strong>ศาลแพ่ง</strong><div class="source">“ศาลแพ่ง กรุงเทพมหานคร” <span class="nowrap">· หน้า 1</span></div></div><div class="review-action"><span class="pill ok">{i:check} ใช้แล้ว</span></div></div><div class="review-line"><b class="field-name">หมายเลขคดีดำ</b><div class="found"><strong>ผบ 1284/2569</strong><div class="source">“คดีหมายเลขดำที่ ผบ 1284/2569” <span class="nowrap">· หน้า 1</span></div></div><div class="review-action"><button class="btn btn-outline">ใช้ค่านี้</button><p class="hint">เลือก “อยู่ในศาลแล้ว”</p></div></div><div class="review-line"><b class="field-name">วันฟ้อง</b><div class="found"><strong>5 ต.ค. 2569</strong><div class="source">“ยื่นฟ้องวันที่ 5 ตุลาคม 2569” <span class="nowrap">· หน้า 1</span></div></div><div class="review-action"><button class="btn btn-outline">ใช้ค่านี้</button><p class="hint">เติมวันฟ้อง</p></div></div><div class="review-line"><b class="field-name">โจทก์</b><div class="found"><strong>บจก.สยามตัวอย่าง</strong><div class="source">“บริษัท สยามตัวอย่าง จำกัด โจทก์” <span class="nowrap">· หน้า 2</span></div></div><div class="review-action"><button class="btn btn-outline">ใช้ค่านี้</button><p class="hint">เติมชื่อลูกความ</p></div></div><div class="review-line"><b class="field-name">จำเลย</b><div class="found"><strong>นายสมชาย ใจดี</strong><div class="source">“นายสมชาย ใจดี จำเลย” <span class="nowrap">· หน้า 2</span></div></div><div class="review-action"><button class="btn btn-outline">ใช้ค่านี้</button><p class="hint">เติมชื่อคู่กรณี</p></div></div>
+<div class="review-line conflict !pb-0"><b class="field-name">ทุนทรัพย์</b><div class="found rounded-lg bg-[var(--warnbg)] px-4 py-3">
+<p class="font-semibold text-[var(--warn)] text-sm">{i:triangle-alert} เอกสารไม่ตรงกัน 2 ค่า เลือกเอง</p>
+<label class="flex items-center gap-3 mt-2 min-h-[44px]"><input type="radio" name="capital"><span><b>฿2,450,000</b><span class="source block">“ทุนทรัพย์ 2,450,000 บาท” <span class="nowrap">· หน้า 1</span></span></span></label><label class="flex items-center gap-3 mt-2 min-h-[44px]"><input type="radio" name="capital" ><span><b>฿2,400,000</b><span class="source block">“รวมเป็นเงิน 2,400,000 บาท” <span class="nowrap">· หน้า 8</span></span></span></label>
+</div><div class="review-action"><button class="btn btn-outline opacity-50" disabled>ใช้ค่านี้</button><p class="hint">เลือกยอดก่อน</p></div></div></section><section class="card mt-6 p-7 shadow-[0_6px_20px_rgba(20,46,67,.06)]">
+ <div class="flex items-center justify-between gap-2"><div><h2 class="text-xl font-bold">ข้อมูลที่ต้องมี</h2><p class="hint">4 ช่องนี้พอสำหรับเปิดคดี</p></div></div>
+ <div class="mt-5 grid gap-x-8 gap-y-6 md:grid-cols-2">
+ <label><span class="flabel">ประเภทคดี *</span><select class="field"><option>คดีแพ่ง (ผิดสัญญาซื้อขาย)</option></select></label>
+ <label><span class="flabel">ชื่อคดี *</span><input class="field" value="ผิดสัญญาซื้อขาย — นายสมชาย ใจดี"><p class="hint">ระบบตั้งชื่อจากประเภทคดีและลูกความ แก้ได้</p></label>
+ <label><span class="flabel">ลูกความ</span> <span class="label">(ไม่บังคับ)</span><input class="field" placeholder="พิมพ์ชื่อเพื่อค้นหา" value=""><p class="hint">ถ้าไม่พบในรายชื่อ ระบบจะเสนอให้เพิ่มลูกความใหม่</p></label>
+ <div><span class="flabel">ทนายผู้รับผิดชอบ *</span><div class="field flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-[#243c50] text-xs text-white">สต</span><b>สมใจ ตัวอย่าง (ฉัน)</b><span class="label">· มีคดีอยู่ 3</span></div></div>
+ <div><span class="flabel">ทีมคดี</span> <span class="label">(ไม่บังคับ · เลือกได้หลายคน)</span><div class="field flex items-center gap-2"><span class="chip">สมศรี ตัวอย่าง</span><span class="text-[var(--muted)]">{i:plus} เพิ่ม</span></div><p class="hint">คนในทีมเห็นคดีนี้ ติ๊กงานได้ และได้รับแจ้งเตือน</p></div>
+ <fieldset><legend class="flabel">คดีนี้ฟ้องแล้วหรือยัง *</legend><div class="mt-1 grid grid-cols-2 gap-2"><span class="btn opt">ยังไม่ฟ้อง</span><span class="btn opt on">{i:check} อยู่ในศาลแล้ว</span></div><p class="hint">ระบุขั้นในศาล ชื่อศาล และหมายเลขคดีดำ</p></fieldset>
+ <label><span class="flabel">ตอนนี้อยู่ขั้นไหนในศาล *</span><select class="field"><option>ยื่นฟ้อง</option></select></label>
+ <div class="pair grid grid-cols-2 gap-4"><label><span class="flabel">ศาล *</span><select class="field"><option>ศาลแพ่ง</option></select></label><label><span class="flabel">หมายเลขคดีดำ *</span><input class="field" value="" placeholder="เช่น ผบ 1284/2569"></label></div>
+ <label><span class="flabel">คู่กรณี</span><input class="field" placeholder="ชื่อจำเลย" value=""></label><div class="pair grid grid-cols-2 gap-4"><label><span class="flabel">วันฟ้อง</span><input class="field" value="" placeholder="วัน เดือน ปี"></label><label><span class="flabel">ทุนทรัพย์</span><input class="field" value="" placeholder="ระบุจำนวนเงิน"></label></div>
+ </div></section>
+ <div class="submit mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-[var(--surface)] px-6 py-4">
+ <div><span class="font-semibold">กรอกหมายเลขคดีดำให้ครบ</span><p class="hint">กด “เปิดคดี” แล้วระบบจะสร้างแฟ้มคดี ตรวจผลประโยชน์ขัดกัน และแจ้งทีมให้</p></div>
+ <button class="btn btn-primary px-8 text-base opacity-60" disabled>เปิดคดี</button></div></section>
+<section data-scene="efiling-duplicate" class="create mx-auto max-w-6xl px-8 py-8">
+  <a class="text-sm text-[var(--muted)]">{i:arrow-left} เรื่องและคดี</a>
+  <div class="mt-3 flex flex-wrap items-end justify-between gap-4">
+    <div><h1 class="display text-[34px]">เปิดคดีใหม่</h1><p class="text-[var(--muted)]">กรอกแค่ช่องที่มีดอกจัน (*) ก็เปิดคดีได้ ข้อมูลอื่นเพิ่มทีหลังได้</p></div>
+    <div class="ref rounded-xl bg-[#eeebe3] px-5 py-3"><div class="label">เลขอ้างอิงสำนักงาน</div><div class="flex items-center gap-3"><span class="text-2xl font-bold">TSBREF25690013</span><a class="text-sm underline">แก้ไข</a></div><div class="hint">ระบบออกเลขให้อัตโนมัติ</div></div>
+  </div><section class="card mt-6 p-7 shadow-[0_6px_20px_rgba(20,46,67,.06)]"><h2 class="text-xl font-bold">มีคำฟ้องหรือเอกสารจาก <span class="nowrap">e-Filing ไหม</span></h2><div class="mt-2 text-sm text-[var(--muted)]"><span class="inline-flex items-center gap-2">{i:file-text} <b>คำฟ้อง.pdf</b> 8 หน้า</span></div>
+<div class="mt-4 rounded-xl border-2 border-[#ead6a6] bg-[var(--warnbg)] p-5 max-md:p-4">
+<h3 class="text-lg font-bold text-[var(--warn)]">{i:triangle-alert} เลขคดีนี้มีอยู่แล้วในสำนักงาน</h3>
+<div class="flex flex-wrap items-center justify-between gap-4 mt-4"><div>
+<p class="font-semibold">ผิดสัญญาซื้อขาย — นายสมชาย ใจดี</p>
+<p class="mt-1 text-sm">ศาลแพ่ง · ผบ 1284/2569</p><p class="hint">TSBREF25690009 · เจ้าของคดี สมใจ ตัวอย่าง</p>
+</div><div class="flex flex-wrap gap-4"><div><button class="btn btn-primary">เปิดคดีเดิม {i:arrow-right}</button><p class="hint">ดูแฟ้มเดิมโดยไม่สร้างคดีซ้ำ</p></div><div><button class="btn btn-outline">เปิดคดีใหม่ต่อ</button><p class="hint">กรอกต่อเพื่อสร้างแฟ้มแยก</p></div></div></div>
+</div></section><section class="card mt-6 p-7 shadow-[0_6px_20px_rgba(20,46,67,.06)]">
+ <div class="flex items-center justify-between gap-2"><div><h2 class="text-xl font-bold">ข้อมูลที่ต้องมี</h2><p class="hint">4 ช่องนี้พอสำหรับเปิดคดี</p></div><span class="pill ok">{i:check} ครบแล้ว</span></div>
+ <div class="mt-5 grid gap-x-8 gap-y-6 md:grid-cols-2">
+ <label><span class="flabel">ประเภทคดี *</span><select class="field"><option>คดีแพ่ง (ผิดสัญญาซื้อขาย)</option></select></label>
+ <label><span class="flabel">ชื่อคดี *</span><input class="field" value="ผิดสัญญาซื้อขาย — นายสมชาย ใจดี"><p class="hint">ระบบตั้งชื่อจากประเภทคดีและลูกความ แก้ได้</p></label>
+ <label><span class="flabel">ลูกความ</span> <span class="label">(ไม่บังคับ)</span><input class="field" placeholder="พิมพ์ชื่อเพื่อค้นหา" value="บจก.สยามตัวอย่าง"><p class="hint">ถ้าไม่พบในรายชื่อ ระบบจะเสนอให้เพิ่มลูกความใหม่</p></label>
+ <div><span class="flabel">ทนายผู้รับผิดชอบ *</span><div class="field flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-[#243c50] text-xs text-white">สต</span><b>สมใจ ตัวอย่าง (ฉัน)</b><span class="label">· มีคดีอยู่ 3</span></div></div>
+ <div><span class="flabel">ทีมคดี</span> <span class="label">(ไม่บังคับ · เลือกได้หลายคน)</span><div class="field flex items-center gap-2"><span class="chip">สมศรี ตัวอย่าง</span><span class="text-[var(--muted)]">{i:plus} เพิ่ม</span></div><p class="hint">คนในทีมเห็นคดีนี้ ติ๊กงานได้ และได้รับแจ้งเตือน</p></div>
+ <fieldset><legend class="flabel">คดีนี้ฟ้องแล้วหรือยัง *</legend><div class="mt-1 grid grid-cols-2 gap-2"><span class="btn opt">ยังไม่ฟ้อง</span><span class="btn opt on">{i:check} อยู่ในศาลแล้ว</span></div><p class="hint">ระบุขั้นในศาล ชื่อศาล และหมายเลขคดีดำ</p></fieldset>
+ <label><span class="flabel">ตอนนี้อยู่ขั้นไหนในศาล *</span><select class="field"><option>ยื่นฟ้อง</option></select></label>
+ <div class="pair grid grid-cols-2 gap-4"><label><span class="flabel">ศาล *</span><select class="field"><option>ศาลแพ่ง</option></select></label><label><span class="flabel">หมายเลขคดีดำ *</span><input class="field" value="ผบ 1284/2569" placeholder="เช่น ผบ 1284/2569"></label></div>
+ <label><span class="flabel">คู่กรณี</span><input class="field" placeholder="ชื่อจำเลย" value="นายสมชาย ใจดี"></label><div class="pair grid grid-cols-2 gap-4"><label><span class="flabel">วันฟ้อง</span><input class="field" value="5 ต.ค. 2569" placeholder="วัน เดือน ปี"></label><label><span class="flabel">ทุนทรัพย์</span><input class="field" value="฿2,450,000" placeholder="ระบุจำนวนเงิน"></label></div>
+ </div></section>
+ <div class="submit mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-[var(--surface)] px-6 py-4">
+ <div><span class="font-semibold">ตรวจเลขคดีที่ซ้ำก่อนเปิดคดีใหม่</span><p class="hint">กด “เปิดคดี” แล้วระบบจะสร้างแฟ้มคดี ตรวจผลประโยชน์ขัดกัน และแจ้งทีมให้</p></div>
+ <button class="btn btn-primary px-8 text-base opacity-60" disabled>เปิดคดี</button></div></section>
+<section data-scene="client-money" data-header='{"ref":"TSBREF25690009","status":"สืบพยาน · มีงานเลยกำหนด 1","statusClass":"bg-[#fbeaea] text-[#a83232]","title":"ผิดสัญญาซื้อขาย <span class=\"nowrap\">— นายสมชาย ใจดี</span>","current":4,"chips":["{i:user} ลูกความ <b>บจก.สยามตัวอย่าง</b>","{i:scale} ศาลแพ่ง · <b>ผบ 1284/2569</b>","{i:briefcase} เจ้าของคดี <b>สมใจ ตัวอย่าง</b>","{i:calendar-days} นัดถัดไป <b>สืบพยานโจทก์ 24 พ.ย. 09:00</b>","{i:wallet} ทุนทรัพย์ <b>฿2,450,000</b>"]}'>
+  <div class="hdr"></div>
+  <div class="mx-auto max-w-6xl space-y-5 px-6 py-6">
+    <div class="top"></div>
+    <nav data-tabs="finance"></nav>
+    <div class="figures grid gap-4 md:grid-cols-4">
+      <div class="card p-5"><div class="label">ค่าวิชาชีพที่ตกลง</div><div class="text-2xl font-bold">฿120,000</div></div>
+      <div class="card p-5"><div class="label">ออกใบแจ้งหนี้แล้ว</div><div class="text-2xl font-bold">฿60,000</div></div>
+      <div class="card p-5"><div class="label">รับเงินแล้ว</div><div class="text-2xl font-bold text-[var(--ok)]">฿25,600</div></div>
+      <div class="card border-2 border-[#e9b9b9] p-5"><div class="label">ค้างรับจากลูกความ</div><div class="text-2xl font-bold text-[var(--err)]">฿34,400</div><a class="remind text-sm underline">ส่งเตือนลูกความ</a></div>
+    </div><section class="card"><div class="p-5">
+<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h2 class="text-xl font-bold">เงินรับฝากจากลูกความ</h2>
+<div class="flex flex-wrap items-center gap-2"><button class="btn btn-ghost !px-0 -my-2">{i:printer} พิมพ์ใบสรุป</button><span class="hint !mt-0">ดูยอดและรายการทั้งหมด</span></div></div>
+<div class="mt-4 flex flex-wrap justify-between items-center gap-5">
+<div><div class="flex gap-3 items-baseline"><span class="font-semibold">คงเหลือ</span><b class="text-[28px] amount">฿18,150</b></div><div class="text-sm text-[var(--muted)]">รับฝากแล้ว ฿60,000</div><div class="text-sm text-[var(--muted)]">ใช้ไป ฿41,850</div></div>
+<div><div class="money-actions flex flex-wrap gap-2"><button class="btn btn-primary">{i:plus} รับเงินฝาก</button><button class="btn btn-outline">จ่ายค่าใช้จ่าย</button><button class="btn btn-outline">หักเข้าใบแจ้งหนี้</button><button class="btn btn-outline">คืนเงิน</button></div>
+<p class="hint">รับเงินเพิ่ม · จ่ายรายการที่อนุมัติแล้ว · ชำระใบแจ้งหนี้พร้อมออกใบเสร็จ · คืนยอดที่เหลือให้ลูกความ</p></div>
+</div></div>
+<div class="ledger-row table-head"><span>วันที่</span><span>รายการ</span><span>ผู้บันทึก</span><span class="text-right">เงินเข้า / ออก</span><span class="text-right">คงเหลือ</span></div>
+<div class="ledger-row ">
+<div class="date">3 พ.ย. 2569</div><div class="desc"><b>ค่าคัดเอกสารและแปลเอกสาร</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมใจ ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿5,100</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿18,150</div></div><div class="ledger-row cancelled">
+<div class="date">2 พ.ย. 2569</div><div class="desc"><b>ค่าคัดเอกสาร</b><p class="hint max-md:hidden">ยกเลิก · บันทึกซ้ำกับค่าแปลเอกสาร</p></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมศรี ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿1,200</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿23,250</div><div class="reason hint md:hidden">ยกเลิก · บันทึกซ้ำกับค่าแปลเอกสาร</div></div><div class="ledger-row ">
+<div class="date">6 ต.ค. 2569</div><div class="desc"><b>ค่าขึ้นศาล</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมศรี ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿36,750</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿23,250</div></div><div class="ledger-row ">
+<div class="date">5 ต.ค. 2569</div><div class="desc"><b>รับเงินฝาก · โอนเข้าบัญชี</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมใจ ตัวอย่าง</div><div class="amount movement text-right font-semibold text-[var(--ok)]">+฿60,000</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿60,000</div></div>
+</section>    <div class="lower grid gap-5 lg:grid-cols-2">
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ใบแจ้งหนี้</h3><div class="text-right"><button class="btn btn-primary ">{i:plus} ออกใบแจ้งหนี้</button><p class="hint">เลือกรายการเรียกเก็บ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0031</b><div class="label">ค่าวิชาชีพงวด 2 · ส่ง 1 พ.ย.</div></div><span class="rounded-full bg-[var(--warnbg)] px-3 py-1 font-semibold text-[var(--warn)]">รอชำระ ฿34,400</span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0018</b><div class="label">ค่าวิชาชีพงวด 1</div></div><span class="rounded-full bg-[var(--okbg)] px-3 py-1 font-semibold text-[var(--ok)]">ชำระแล้ว ฿25,600</span></li></ul></section>
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ค่าใช้จ่ายของคดี</h3><div class="text-right"><button class="btn btn-outline">{i:plus} บันทึกค่าใช้จ่าย</button><p class="hint">เพิ่มรายการเพื่อขออนุมัติ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าขึ้นศาล</b><div class="label">สมศรี · 6 ต.ค.</div></div><span class="font-semibold">฿36,750 · <span class="text-[var(--ok)]">จ่ายแล้ว</span></span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าส่งหมายเรียกพยาน</b><div class="label">สมใจ · 3 พ.ย.</div></div><span class="font-semibold">฿1,850 · <span class="text-[var(--warn)]">อนุมัติแล้ว</span></span></li></ul>
+        <p class="hint px-5 pb-4">รายการที่จ่ายจากเงินฝากแล้วจะไม่ถูกเรียกเก็บซ้ำ</p></section>
+    </div>
+  </div>
+</section>
+<section data-scene="client-money-expense" data-header='{"ref":"TSBREF25690009","status":"สืบพยาน · มีงานเลยกำหนด 1","statusClass":"bg-[#fbeaea] text-[#a83232]","title":"ผิดสัญญาซื้อขาย <span class=\"nowrap\">— นายสมชาย ใจดี</span>","current":4,"chips":["{i:user} ลูกความ <b>บจก.สยามตัวอย่าง</b>","{i:scale} ศาลแพ่ง · <b>ผบ 1284/2569</b>","{i:briefcase} เจ้าของคดี <b>สมใจ ตัวอย่าง</b>","{i:calendar-days} นัดถัดไป <b>สืบพยานโจทก์ 24 พ.ย. 09:00</b>","{i:wallet} ทุนทรัพย์ <b>฿2,450,000</b>"]}' class="is-dialog">
+<div class="backdrop" inert>  <div class="hdr"></div>
+  <div class="mx-auto max-w-6xl space-y-5 px-6 py-6">
+    <div class="top"></div>
+    <nav data-tabs="finance"></nav>
+    <div class="figures grid gap-4 md:grid-cols-4">
+      <div class="card p-5"><div class="label">ค่าวิชาชีพที่ตกลง</div><div class="text-2xl font-bold">฿120,000</div></div>
+      <div class="card p-5"><div class="label">ออกใบแจ้งหนี้แล้ว</div><div class="text-2xl font-bold">฿60,000</div></div>
+      <div class="card p-5"><div class="label">รับเงินแล้ว</div><div class="text-2xl font-bold text-[var(--ok)]">฿25,600</div></div>
+      <div class="card border-2 border-[#e9b9b9] p-5"><div class="label">ค้างรับจากลูกความ</div><div class="text-2xl font-bold text-[var(--err)]">฿34,400</div><a class="remind text-sm underline">ส่งเตือนลูกความ</a></div>
+    </div><section class="card"><div class="p-5">
+<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h2 class="text-xl font-bold">เงินรับฝากจากลูกความ</h2>
+<div class="flex flex-wrap items-center gap-2"><button class="btn btn-ghost !px-0 -my-2">{i:printer} พิมพ์ใบสรุป</button><span class="hint !mt-0">ดูยอดและรายการทั้งหมด</span></div></div>
+<div class="mt-4 flex flex-wrap justify-between items-center gap-5">
+<div><div class="flex gap-3 items-baseline"><span class="font-semibold">คงเหลือ</span><b class="text-[28px] amount">฿18,150</b></div><div class="text-sm text-[var(--muted)]">รับฝากแล้ว ฿60,000</div><div class="text-sm text-[var(--muted)]">ใช้ไป ฿41,850</div></div>
+<div><div class="money-actions flex flex-wrap gap-2"><button class="btn btn-primary">{i:plus} รับเงินฝาก</button><button class="btn btn-outline">จ่ายค่าใช้จ่าย</button><button class="btn btn-outline">หักเข้าใบแจ้งหนี้</button><button class="btn btn-outline">คืนเงิน</button></div>
+<p class="hint">รับเงินเพิ่ม · จ่ายรายการที่อนุมัติแล้ว · ชำระใบแจ้งหนี้พร้อมออกใบเสร็จ · คืนยอดที่เหลือให้ลูกความ</p></div>
+</div></div>
+<div class="ledger-row table-head"><span>วันที่</span><span>รายการ</span><span>ผู้บันทึก</span><span class="text-right">เงินเข้า / ออก</span><span class="text-right">คงเหลือ</span></div>
+<div class="ledger-row ">
+<div class="date">3 พ.ย. 2569</div><div class="desc"><b>ค่าคัดเอกสารและแปลเอกสาร</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมใจ ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿5,100</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿18,150</div></div><div class="ledger-row cancelled">
+<div class="date">2 พ.ย. 2569</div><div class="desc"><b>ค่าคัดเอกสาร</b><p class="hint max-md:hidden">ยกเลิก · บันทึกซ้ำกับค่าแปลเอกสาร</p></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมศรี ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿1,200</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿23,250</div><div class="reason hint md:hidden">ยกเลิก · บันทึกซ้ำกับค่าแปลเอกสาร</div></div><div class="ledger-row ">
+<div class="date">6 ต.ค. 2569</div><div class="desc"><b>ค่าขึ้นศาล</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมศรี ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿36,750</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿23,250</div></div><div class="ledger-row ">
+<div class="date">5 ต.ค. 2569</div><div class="desc"><b>รับเงินฝาก · โอนเข้าบัญชี</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมใจ ตัวอย่าง</div><div class="amount movement text-right font-semibold text-[var(--ok)]">+฿60,000</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿60,000</div></div>
+</section>    <div class="lower grid gap-5 lg:grid-cols-2">
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ใบแจ้งหนี้</h3><div class="text-right"><button class="btn btn-primary ">{i:plus} ออกใบแจ้งหนี้</button><p class="hint">เลือกรายการเรียกเก็บ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0031</b><div class="label">ค่าวิชาชีพงวด 2 · ส่ง 1 พ.ย.</div></div><span class="rounded-full bg-[var(--warnbg)] px-3 py-1 font-semibold text-[var(--warn)]">รอชำระ ฿34,400</span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0018</b><div class="label">ค่าวิชาชีพงวด 1</div></div><span class="rounded-full bg-[var(--okbg)] px-3 py-1 font-semibold text-[var(--ok)]">ชำระแล้ว ฿25,600</span></li></ul></section>
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ค่าใช้จ่ายของคดี</h3><div class="text-right"><button class="btn btn-outline">{i:plus} บันทึกค่าใช้จ่าย</button><p class="hint">เพิ่มรายการเพื่อขออนุมัติ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าขึ้นศาล</b><div class="label">สมศรี · 6 ต.ค.</div></div><span class="font-semibold">฿36,750 · <span class="text-[var(--ok)]">จ่ายแล้ว</span></span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าส่งหมายเรียกพยาน</b><div class="label">สมใจ · 3 พ.ย.</div></div><span class="font-semibold">฿1,850 · <span class="text-[var(--warn)]">อนุมัติแล้ว</span></span></li></ul>
+        <p class="hint px-5 pb-4">รายการที่จ่ายจากเงินฝากแล้วจะไม่ถูกเรียกเก็บซ้ำ</p></section>
+    </div>
+  </div></div><div class="dialog rounded-2xl bg-[var(--surface)] shadow-2xl" role="dialog" aria-modal="true" aria-label="จ่ายค่าใช้จ่ายจากเงินฝาก">
+<div class="flex items-center justify-between border-b border-[var(--rule)] px-6 py-4"><h2 class="text-xl font-bold">จ่ายค่าใช้จ่ายจากเงินฝาก</h2><button class="btn btn-ghost !px-0" aria-label="ปิดโดยไม่บันทึก">{i:x}</button></div>
+<div class="space-y-5 px-6 py-5">
+<fieldset><legend class="flabel">เลือกค่าใช้จ่าย</legend><p class="hint">เฉพาะรายการที่อนุมัติแล้วและยังไม่ออกใบแจ้งหนี้</p>
+<div class="space-y-2 mt-3">
+<label class="choice"><input type="radio" name="expense" checked><span><b>ค่าส่งหมายเรียกพยาน</b><span class="hint block ">3 พ.ย. 2569</span></span><strong class="amount">฿1,850</strong></label><label class="choice"><input type="radio" name="expense" ><span><b>ค่าคัดคำสั่งศาล</b><span class="hint block ">4 พ.ย. 2569</span></span><strong class="amount">฿450</strong></label><label class="choice"><input type="radio" name="expense" disabled><span><b>ค่าผู้เชี่ยวชาญ</b><span class="hint block !text-[var(--err)]">เกินยอดคงเหลือ รับเงินฝากเพิ่มก่อน</span></span><strong class="amount">฿20,000</strong></label>
+</div></fieldset>
+<div class="summary rounded-lg bg-[#f3f7fb] p-4 space-y-2"><div class="flex justify-between"><span>เงินฝากคงเหลือ</span><span>฿18,150</span></div><div class="flex justify-between items-baseline font-bold"><span>ยอดหลังจ่าย</span> <span class="text-xl">฿16,300</span></div></div>
+<p class="text-sm flex items-start gap-2"><span>{i:info}</span>รายการนี้จะไม่ไปรอเรียกเก็บในใบแจ้งหนี้อีก</p></div>
+<div class="border-t border-[var(--rule)] px-6 py-4"><div class="flex justify-end gap-2"><button class="btn btn-ghost">ยกเลิก</button><button class="btn btn-primary">บันทึกการจ่าย</button></div>
+<p class="hint text-right">หักเงินฝากเต็มยอดที่เลือก · ยกเลิกเพื่อปิดโดยไม่บันทึก</p></div></div>
+</section>
+<section data-scene="client-money-invoice" data-header='{"ref":"TSBREF25690009","status":"สืบพยาน · มีงานเลยกำหนด 1","statusClass":"bg-[#fbeaea] text-[#a83232]","title":"ผิดสัญญาซื้อขาย <span class=\"nowrap\">— นายสมชาย ใจดี</span>","current":4,"chips":["{i:user} ลูกความ <b>บจก.สยามตัวอย่าง</b>","{i:scale} ศาลแพ่ง · <b>ผบ 1284/2569</b>","{i:briefcase} เจ้าของคดี <b>สมใจ ตัวอย่าง</b>","{i:calendar-days} นัดถัดไป <b>สืบพยานโจทก์ 24 พ.ย. 09:00</b>","{i:wallet} ทุนทรัพย์ <b>฿2,450,000</b>"]}' class="is-dialog">
+<div class="backdrop" inert>  <div class="hdr"></div>
+  <div class="mx-auto max-w-6xl space-y-5 px-6 py-6">
+    <div class="top"></div>
+    <nav data-tabs="finance"></nav>
+    <div class="figures grid gap-4 md:grid-cols-4">
+      <div class="card p-5"><div class="label">ค่าวิชาชีพที่ตกลง</div><div class="text-2xl font-bold">฿120,000</div></div>
+      <div class="card p-5"><div class="label">ออกใบแจ้งหนี้แล้ว</div><div class="text-2xl font-bold">฿60,000</div></div>
+      <div class="card p-5"><div class="label">รับเงินแล้ว</div><div class="text-2xl font-bold text-[var(--ok)]">฿25,600</div></div>
+      <div class="card border-2 border-[#e9b9b9] p-5"><div class="label">ค้างรับจากลูกความ</div><div class="text-2xl font-bold text-[var(--err)]">฿34,400</div><a class="remind text-sm underline">ส่งเตือนลูกความ</a></div>
+    </div><section class="card"><div class="p-5">
+<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h2 class="text-xl font-bold">เงินรับฝากจากลูกความ</h2>
+<div class="flex flex-wrap items-center gap-2"><button class="btn btn-ghost !px-0 -my-2">{i:printer} พิมพ์ใบสรุป</button><span class="hint !mt-0">ดูยอดและรายการทั้งหมด</span></div></div>
+<div class="mt-4 flex flex-wrap justify-between items-center gap-5">
+<div><div class="flex gap-3 items-baseline"><span class="font-semibold">คงเหลือ</span><b class="text-[28px] amount">฿18,150</b></div><div class="text-sm text-[var(--muted)]">รับฝากแล้ว ฿60,000</div><div class="text-sm text-[var(--muted)]">ใช้ไป ฿41,850</div></div>
+<div><div class="money-actions flex flex-wrap gap-2"><button class="btn btn-primary">{i:plus} รับเงินฝาก</button><button class="btn btn-outline">จ่ายค่าใช้จ่าย</button><button class="btn btn-outline">หักเข้าใบแจ้งหนี้</button><button class="btn btn-outline">คืนเงิน</button></div>
+<p class="hint">รับเงินเพิ่ม · จ่ายรายการที่อนุมัติแล้ว · ชำระใบแจ้งหนี้พร้อมออกใบเสร็จ · คืนยอดที่เหลือให้ลูกความ</p></div>
+</div></div>
+<div class="ledger-row table-head"><span>วันที่</span><span>รายการ</span><span>ผู้บันทึก</span><span class="text-right">เงินเข้า / ออก</span><span class="text-right">คงเหลือ</span></div>
+<div class="ledger-row ">
+<div class="date">3 พ.ย. 2569</div><div class="desc"><b>ค่าคัดเอกสารและแปลเอกสาร</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมใจ ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿5,100</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿18,150</div></div><div class="ledger-row cancelled">
+<div class="date">2 พ.ย. 2569</div><div class="desc"><b>ค่าคัดเอกสาร</b><p class="hint max-md:hidden">ยกเลิก · บันทึกซ้ำกับค่าแปลเอกสาร</p></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมศรี ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿1,200</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿23,250</div><div class="reason hint md:hidden">ยกเลิก · บันทึกซ้ำกับค่าแปลเอกสาร</div></div><div class="ledger-row ">
+<div class="date">6 ต.ค. 2569</div><div class="desc"><b>ค่าขึ้นศาล</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมศรี ตัวอย่าง</div><div class="amount movement text-right font-semibold ">−฿36,750</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿23,250</div></div><div class="ledger-row ">
+<div class="date">5 ต.ค. 2569</div><div class="desc"><b>รับเงินฝาก · โอนเข้าบัญชี</b></div>
+<div class="who"><span class="md:hidden">บันทึกโดย </span>สมใจ ตัวอย่าง</div><div class="amount movement text-right font-semibold text-[var(--ok)]">+฿60,000</div>
+<div class="balance amount text-right font-semibold"><span class="md:hidden font-normal">เหลือ </span>฿60,000</div></div>
+</section>    <div class="lower grid gap-5 lg:grid-cols-2">
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ใบแจ้งหนี้</h3><div class="text-right"><button class="btn btn-primary ">{i:plus} ออกใบแจ้งหนี้</button><p class="hint">เลือกรายการเรียกเก็บ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0031</b><div class="label">ค่าวิชาชีพงวด 2 · ส่ง 1 พ.ย.</div></div><span class="rounded-full bg-[var(--warnbg)] px-3 py-1 font-semibold text-[var(--warn)]">รอชำระ ฿34,400</span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0018</b><div class="label">ค่าวิชาชีพงวด 1</div></div><span class="rounded-full bg-[var(--okbg)] px-3 py-1 font-semibold text-[var(--ok)]">ชำระแล้ว ฿25,600</span></li></ul></section>
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ค่าใช้จ่ายของคดี</h3><div class="text-right"><button class="btn btn-outline">{i:plus} บันทึกค่าใช้จ่าย</button><p class="hint">เพิ่มรายการเพื่อขออนุมัติ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าขึ้นศาล</b><div class="label">สมศรี · 6 ต.ค.</div></div><span class="font-semibold">฿36,750 · <span class="text-[var(--ok)]">จ่ายแล้ว</span></span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าส่งหมายเรียกพยาน</b><div class="label">สมใจ · 3 พ.ย.</div></div><span class="font-semibold">฿1,850 · <span class="text-[var(--warn)]">อนุมัติแล้ว</span></span></li></ul>
+        <p class="hint px-5 pb-4">รายการที่จ่ายจากเงินฝากแล้วจะไม่ถูกเรียกเก็บซ้ำ</p></section>
+    </div>
+  </div></div><div class="dialog rounded-2xl bg-[var(--surface)] shadow-2xl" role="dialog" aria-modal="true" aria-label="หักเข้าใบแจ้งหนี้">
+<div class="flex items-center justify-between border-b border-[var(--rule)] px-6 py-4"><h2 class="text-xl font-bold">หักเข้าใบแจ้งหนี้</h2><button class="btn btn-ghost !px-0" aria-label="ปิดโดยไม่บันทึก">{i:x}</button></div>
+<div class="space-y-5 px-6 py-5"><label class="block"><span class="flabel">ใบแจ้งหนี้</span><select class="field"><option>INV-2569-0031 · ค้าง ฿34,400</option></select><p class="hint">เลือกได้เฉพาะใบที่ส่งแล้วและยังค้างชำระ</p></label>
+<label class="block"><span class="flabel">ยอดที่หักจากเงินฝาก</span><input class="field" value="฿18,150" inputmode="decimal"><p class="hint">หักได้ไม่เกินเงินฝากคงเหลือ ฿18,150 และยอดค้างชำระ</p></label>
+<div class="summary rounded-lg bg-[#f3f7fb] p-4 space-y-2"><div class="flex justify-between"><span>เงินฝากหลังหัก</span><b>฿0</b></div><div class="flex justify-between"><span>ยอดค้างในใบแจ้งหนี้หลังหัก</span><b>฿16,250</b></div></div>
+<div class="rounded-lg bg-[var(--warnbg)] text-[var(--warn)] p-3 flex items-start gap-2 text-sm font-semibold"><span>{i:triangle-alert}</span><span>ออกใบเสร็จให้ทันที <span class="nowrap">และยกเลิกรายการนี้ภายหลังไม่ได้</span></span></div></div>
+<div class="border-t border-[var(--rule)] px-6 py-4"><div class="flex justify-end gap-2"><button class="btn btn-ghost">ยกเลิก</button><button class="btn btn-primary">หักเงินและออกใบเสร็จ</button></div>
+<p class="hint text-right">ยืนยันชำระ ฿18,150 · ยกเลิกเพื่อปิดโดยไม่บันทึก</p></div></div>
+</section>
+<section data-scene="client-money-empty" data-header='{"ref":"TSBREF25690009","status":"สืบพยาน · มีงานเลยกำหนด 1","statusClass":"bg-[#fbeaea] text-[#a83232]","title":"ผิดสัญญาซื้อขาย <span class=\"nowrap\">— นายสมชาย ใจดี</span>","current":4,"chips":["{i:user} ลูกความ <b>บจก.สยามตัวอย่าง</b>","{i:scale} ศาลแพ่ง · <b>ผบ 1284/2569</b>","{i:briefcase} เจ้าของคดี <b>สมใจ ตัวอย่าง</b>","{i:calendar-days} นัดถัดไป <b>สืบพยานโจทก์ 24 พ.ย. 09:00</b>","{i:wallet} ทุนทรัพย์ <b>฿2,450,000</b>"]}'>
+  <div class="hdr"></div>
+  <div class="mx-auto max-w-6xl space-y-5 px-6 py-6">
+    <div class="top"></div>
+    <nav data-tabs="finance"></nav>
+    <div class="figures grid gap-4 md:grid-cols-4">
+      <div class="card p-5"><div class="label">ค่าวิชาชีพที่ตกลง</div><div class="text-2xl font-bold">฿120,000</div></div>
+      <div class="card p-5"><div class="label">ออกใบแจ้งหนี้แล้ว</div><div class="text-2xl font-bold">฿60,000</div></div>
+      <div class="card p-5"><div class="label">รับเงินแล้ว</div><div class="text-2xl font-bold text-[var(--ok)]">฿25,600</div></div>
+      <div class="card border-2 border-[#e9b9b9] p-5"><div class="label">ค้างรับจากลูกความ</div><div class="text-2xl font-bold text-[var(--err)]">฿34,400</div><a class="remind text-sm underline">ส่งเตือนลูกความ</a></div>
+    </div><section class="card p-5"><h2 class="text-xl font-bold">เงินรับฝากจากลูกความ</h2>
+<div class="flex flex-wrap gap-4 items-center justify-between mt-4 pt-4 border-t border-[var(--rule)]">
+<div><p class="font-semibold">ยังไม่มีเงินรับฝากในคดีนี้</p><p class="hint">บันทึกเงินที่ลูกความฝากไว้จ่ายค่าใช้จ่ายหรือชำระใบแจ้งหนี้ของคดีนี้</p></div>
+<div><button class="btn btn-primary">{i:plus} รับเงินฝาก</button><p class="hint">ระบุยอดและวิธีรับเงิน</p></div></div></section>    <div class="lower grid gap-5 lg:grid-cols-2">
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ใบแจ้งหนี้</h3><div class="text-right"><button class="btn btn-primary ">{i:plus} ออกใบแจ้งหนี้</button><p class="hint">เลือกรายการเรียกเก็บ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0031</b><div class="label">ค่าวิชาชีพงวด 2 · ส่ง 1 พ.ย.</div></div><span class="rounded-full bg-[var(--warnbg)] px-3 py-1 font-semibold text-[var(--warn)]">รอชำระ ฿34,400</span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>INV-2569-0018</b><div class="label">ค่าวิชาชีพงวด 1</div></div><span class="rounded-full bg-[var(--okbg)] px-3 py-1 font-semibold text-[var(--ok)]">ชำระแล้ว ฿25,600</span></li></ul></section>
+      <section class="card overflow-hidden shadow-[0_4px_16px_rgba(20,46,67,.06)]"><div class="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3"><h3 class="text-lg font-bold">ค่าใช้จ่ายของคดี</h3><div class="text-right"><button class="btn btn-outline">{i:plus} บันทึกค่าใช้จ่าย</button><p class="hint">เพิ่มรายการเพื่อขออนุมัติ</p></div></div>
+        <ul class="divide-y divide-[var(--rule)] text-sm"><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าขึ้นศาล</b><div class="label">สมศรี · 6 ต.ค.</div></div><span class="font-semibold">฿36,750 · <span class="text-[var(--ok)]">จ่ายแล้ว</span></span></li><li class="flex items-center justify-between px-5 py-3.5"><div><b>ค่าส่งหมายเรียกพยาน</b><div class="label">สมใจ · 3 พ.ย.</div></div><span class="font-semibold">฿1,850 · <span class="text-[var(--warn)]">อนุมัติแล้ว</span></span></li></ul>
+        <p class="hint px-5 pb-4">รายการที่จ่ายจากเงินฝากแล้วจะไม่ถูกเรียกเก็บซ้ำ</p></section>
+    </div>
+  </div>
+</section>
+<section data-scene="enforcement" data-header='{"ref":"TSBREF25690009","status":"บังคับคดี","statusClass":"bg-[#e6eef7] text-[#2b5a8a]","title":"ผิดสัญญาซื้อขาย <span class=\"nowrap\">— นายสมชาย ใจดี</span>","current":6,"chips":["{i:user} ลูกความ <b>บจก.สยามตัวอย่าง</b>","{i:scale} ศาลแพ่ง · <b>ผบ 1284/2569</b>","{i:briefcase} เจ้าของคดี <b>สมใจ ตัวอย่าง</b>","{i:calendar-days} นัดถัดไป <b>ติดตามที่ดิน 12 ม.ค. 2570</b>","{i:wallet} ทุนทรัพย์ <b>฿2,450,000</b>"]}'>
+<div class="hdr"></div>
+<div class="mx-auto max-w-6xl space-y-5 px-6 py-6">
+<nav data-tabs="overview" data-counts='{"tasks":4,"docs":24,"calendar":4,"parties":2,"finance":"฿34,400 ค้าง","emails":6,"messages":12}'></nav>
+<section class="card">
+<div class="p-5">
+<h2 class="text-xl font-bold">บังคับคดีและสืบทรัพย์</h2>
+<div class="grid md:grid-cols-3 gap-3 mt-5">
+<div class="max-md:flex items-baseline justify-between"><div class="label max-md:!text-sm">ยอดตามคำพิพากษา</div><b class="amount text-2xl max-md:text-xl ">฿2,450,000</b></div><div class="max-md:flex items-baseline justify-between"><div class="label max-md:!text-sm">ได้คืนแล้ว</div><b class="amount text-2xl max-md:text-xl text-[var(--ok)]">฿480,000</b></div><div class="max-md:flex items-baseline justify-between"><div class="label max-md:!text-sm">คงเหลือ</div><b class="amount text-2xl max-md:text-xl ">฿1,970,000</b></div></div>
+<p class="hint">ไม่รวมดอกเบี้ยและค่าใช้จ่าย</p>
+<div class="grid md:grid-cols-3 gap-3 mt-5 pt-5 border-t border-[var(--rule)]">
+<div class="flex items-start gap-2"><span class="text-[var(--ok)]">{i:circle-check}</span><div class="flex-1 max-md:flex max-md:justify-between text-sm"><div>ออกคำบังคับ</div><div class="nowrap font-semibold">12 ส.ค. 2569</div></div></div><div class="flex items-start gap-2"><span class="text-[var(--ok)]">{i:circle-check}</span><div class="flex-1 max-md:flex max-md:justify-between text-sm"><div>ออกหมายบังคับคดี</div><div class="nowrap font-semibold">30 ก.ย. 2569</div></div></div><div class="flex items-start gap-2"><span class="text-[var(--ok)]">{i:circle-check}</span><div class="flex-1 max-md:flex max-md:justify-between text-sm"><div>ตั้งเรื่องบังคับคดี</div><div class="nowrap font-semibold">14 ต.ค. 2569</div></div></div>
+</div>
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3"><p class="text-sm">สำนักงานบังคับคดีตัวอย่าง · เรื่องที่ 512/2569</p><div class="md:text-right"><button class="btn btn-outline">{i:pencil} แก้วันที่และสำนักงาน</button><p class="hint">บันทึกวันของแต่ละขั้นและเลขที่เรื่อง</p></div></div>
+<div class="mt-5 rounded-lg bg-[#f3f7fb] p-4 flex flex-wrap items-center justify-between gap-3">
+<div><div class="flex flex-wrap gap-x-3 gap-y-1 items-center"><b>{i:calendar-days} สืบทรัพย์รอบถัดไป</b><strong class="max-md:ml-6">15 มี.ค. 2570</strong></div><p class="hint">เปลี่ยนวันแล้ว ระบบจะย้ายนัดและเตือนตามวันใหม่</p></div>
+<button class="btn btn-outline">เปลี่ยนวัน</button></div></div>
+<div class="px-5 py-4 border-t border-[var(--rule)] flex items-center gap-3 flex-wrap justify-between"><h3 class="text-lg font-bold">ทรัพย์ที่พบ</h3>
+<div class="flex flex-wrap gap-x-4 gap-y-3"><div><button class="btn btn-primary">{i:plus} เพิ่มทรัพย์</button><p class="hint">ระบุทรัพย์และวันติดตาม</p></div>
+<div><button class="btn btn-outline">{i:wallet} บันทึกเงินที่ได้คืน</button><p class="hint">หักยอดที่ได้รับจากยอดคงเหลือ</p></div></div></div>
+<div class="asset-row table-head"><span>ชนิดและรายละเอียด</span><span class="text-right">มูลค่าประเมิน</span><span class="pl-4">สถานะ</span><span class="text-right">ติดตามอีกครั้ง</span></div>
+<div class="asset-row"><div class="asset"><b>ที่ดิน</b><p class="hint">โฉนดเลขที่ 12345 · เขตบางนา</p></div>
+<div class="estimate amount font-semibold text-right"><div class="label md:hidden">มูลค่าประเมิน</div>฿1,800,000</div><div class="status md:pl-4"><span class="pill info">ยื่นคำขอแล้ว</span></div>
+<div class="follow text-right"><div class="label md:hidden">ติดตามอีกครั้ง</div>12 ม.ค. 2570</div></div><div class="asset-row"><div class="asset"><b>รถยนต์</b><p class="hint">ทะเบียน กก 1234 กรุงเทพฯ</p></div>
+<div class="estimate amount font-semibold text-right"><div class="label md:hidden">มูลค่าประเมิน</div>฿350,000</div><div class="status md:pl-4"><span class="pill !bg-[#eeebe3]">พบแล้ว</span></div>
+<div class="follow text-right"><div class="label md:hidden">ติดตามอีกครั้ง</div>20 ม.ค. 2570</div></div><div class="asset-row"><div class="asset"><b>บัญชีเงินฝาก</b><p class="hint">ธนาคารตัวอย่าง · ลงท้าย 0001</p></div>
+<div class="estimate amount font-semibold text-right"><div class="label md:hidden">มูลค่าประเมิน</div>฿125,000</div><div class="status md:pl-4"><span class="pill ok">ยึดหรืออายัดแล้ว</span></div>
+<div class="follow text-right"><div class="label md:hidden">ติดตามอีกครั้ง</div>28 ม.ค. 2570</div></div>
+<div class="border-t border-[var(--rule)] px-5 py-4"><h3 class="text-lg font-bold">เงินที่ได้คืน</h3>
+<div class="mt-2 flex items-center justify-between gap-3 border-b border-[var(--rule)] py-2"><div><b>฿300,000</b><p class="hint">9 พ.ย. 2569 · จำเลยชำระบางส่วน</p></div><button class="btn btn-ghost">ยกเลิกรายการ</button></div>
+<div class="flex items-center justify-between gap-3 py-2"><div><b>฿180,000</b><p class="hint">2 ธ.ค. 2569 · อายัดบัญชีเงินฝาก</p></div><button class="btn btn-ghost">ยกเลิกรายการ</button></div>
+<p class="hint">ยกเลิกแล้วยอดคงเหลือจะเพิ่มกลับ ต้องใส่เหตุผล</p></div>
+</section></div>
+</section>
+<section data-scene="enforcement-asset" data-header='{"ref":"TSBREF25690009","status":"บังคับคดี","statusClass":"bg-[#e6eef7] text-[#2b5a8a]","title":"ผิดสัญญาซื้อขาย <span class=\"nowrap\">— นายสมชาย ใจดี</span>","current":6,"chips":["{i:user} ลูกความ <b>บจก.สยามตัวอย่าง</b>","{i:scale} ศาลแพ่ง · <b>ผบ 1284/2569</b>","{i:briefcase} เจ้าของคดี <b>สมใจ ตัวอย่าง</b>","{i:calendar-days} นัดถัดไป <b>ติดตามที่ดิน 12 ม.ค. 2570</b>","{i:wallet} ทุนทรัพย์ <b>฿2,450,000</b>"]}' class="is-dialog">
+<div class="backdrop" inert><div class="hdr"></div>
+<div class="mx-auto max-w-6xl space-y-5 px-6 py-6">
+<nav data-tabs="overview" data-counts='{"tasks":4,"docs":24,"calendar":4,"parties":2,"finance":"฿34,400 ค้าง","emails":6,"messages":12}'></nav>
+<section class="card">
+<div class="p-5">
+<h2 class="text-xl font-bold">บังคับคดีและสืบทรัพย์</h2>
+<div class="grid md:grid-cols-3 gap-3 mt-5">
+<div class="max-md:flex items-baseline justify-between"><div class="label max-md:!text-sm">ยอดตามคำพิพากษา</div><b class="amount text-2xl max-md:text-xl ">฿2,450,000</b></div><div class="max-md:flex items-baseline justify-between"><div class="label max-md:!text-sm">ได้คืนแล้ว</div><b class="amount text-2xl max-md:text-xl text-[var(--ok)]">฿480,000</b></div><div class="max-md:flex items-baseline justify-between"><div class="label max-md:!text-sm">คงเหลือ</div><b class="amount text-2xl max-md:text-xl ">฿1,970,000</b></div></div>
+<p class="hint">ไม่รวมดอกเบี้ยและค่าใช้จ่าย</p>
+<div class="grid md:grid-cols-3 gap-3 mt-5 pt-5 border-t border-[var(--rule)]">
+<div class="flex items-start gap-2"><span class="text-[var(--ok)]">{i:circle-check}</span><div class="flex-1 max-md:flex max-md:justify-between text-sm"><div>ออกคำบังคับ</div><div class="nowrap font-semibold">12 ส.ค. 2569</div></div></div><div class="flex items-start gap-2"><span class="text-[var(--ok)]">{i:circle-check}</span><div class="flex-1 max-md:flex max-md:justify-between text-sm"><div>ออกหมายบังคับคดี</div><div class="nowrap font-semibold">30 ก.ย. 2569</div></div></div><div class="flex items-start gap-2"><span class="text-[var(--ok)]">{i:circle-check}</span><div class="flex-1 max-md:flex max-md:justify-between text-sm"><div>ตั้งเรื่องบังคับคดี</div><div class="nowrap font-semibold">14 ต.ค. 2569</div></div></div>
+</div>
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3"><p class="text-sm">สำนักงานบังคับคดีตัวอย่าง · เรื่องที่ 512/2569</p><div class="md:text-right"><button class="btn btn-outline">{i:pencil} แก้วันที่และสำนักงาน</button><p class="hint">บันทึกวันของแต่ละขั้นและเลขที่เรื่อง</p></div></div>
+<div class="mt-5 rounded-lg bg-[#f3f7fb] p-4 flex flex-wrap items-center justify-between gap-3">
+<div><div class="flex flex-wrap gap-x-3 gap-y-1 items-center"><b>{i:calendar-days} สืบทรัพย์รอบถัดไป</b><strong class="max-md:ml-6">15 มี.ค. 2570</strong></div><p class="hint">เปลี่ยนวันแล้ว ระบบจะย้ายนัดและเตือนตามวันใหม่</p></div>
+<button class="btn btn-outline">เปลี่ยนวัน</button></div></div>
+<div class="px-5 py-4 border-t border-[var(--rule)] flex items-center gap-3 flex-wrap justify-between"><h3 class="text-lg font-bold">ทรัพย์ที่พบ</h3>
+<div class="flex flex-wrap gap-x-4 gap-y-3"><div><button class="btn btn-primary">{i:plus} เพิ่มทรัพย์</button><p class="hint">ระบุทรัพย์และวันติดตาม</p></div>
+<div><button class="btn btn-outline">{i:wallet} บันทึกเงินที่ได้คืน</button><p class="hint">หักยอดที่ได้รับจากยอดคงเหลือ</p></div></div></div>
+<div class="asset-row table-head"><span>ชนิดและรายละเอียด</span><span class="text-right">มูลค่าประเมิน</span><span class="pl-4">สถานะ</span><span class="text-right">ติดตามอีกครั้ง</span></div>
+<div class="asset-row"><div class="asset"><b>ที่ดิน</b><p class="hint">โฉนดเลขที่ 12345 · เขตบางนา</p></div>
+<div class="estimate amount font-semibold text-right"><div class="label md:hidden">มูลค่าประเมิน</div>฿1,800,000</div><div class="status md:pl-4"><span class="pill info">ยื่นคำขอแล้ว</span></div>
+<div class="follow text-right"><div class="label md:hidden">ติดตามอีกครั้ง</div>12 ม.ค. 2570</div></div><div class="asset-row"><div class="asset"><b>รถยนต์</b><p class="hint">ทะเบียน กก 1234 กรุงเทพฯ</p></div>
+<div class="estimate amount font-semibold text-right"><div class="label md:hidden">มูลค่าประเมิน</div>฿350,000</div><div class="status md:pl-4"><span class="pill !bg-[#eeebe3]">พบแล้ว</span></div>
+<div class="follow text-right"><div class="label md:hidden">ติดตามอีกครั้ง</div>20 ม.ค. 2570</div></div><div class="asset-row"><div class="asset"><b>บัญชีเงินฝาก</b><p class="hint">ธนาคารตัวอย่าง · ลงท้าย 0001</p></div>
+<div class="estimate amount font-semibold text-right"><div class="label md:hidden">มูลค่าประเมิน</div>฿125,000</div><div class="status md:pl-4"><span class="pill ok">ยึดหรืออายัดแล้ว</span></div>
+<div class="follow text-right"><div class="label md:hidden">ติดตามอีกครั้ง</div>28 ม.ค. 2570</div></div>
+<div class="border-t border-[var(--rule)] px-5 py-4"><h3 class="text-lg font-bold">เงินที่ได้คืน</h3>
+<div class="mt-2 flex items-center justify-between gap-3 border-b border-[var(--rule)] py-2"><div><b>฿300,000</b><p class="hint">9 พ.ย. 2569 · จำเลยชำระบางส่วน</p></div><button class="btn btn-ghost">ยกเลิกรายการ</button></div>
+<div class="flex items-center justify-between gap-3 py-2"><div><b>฿180,000</b><p class="hint">2 ธ.ค. 2569 · อายัดบัญชีเงินฝาก</p></div><button class="btn btn-ghost">ยกเลิกรายการ</button></div>
+<p class="hint">ยกเลิกแล้วยอดคงเหลือจะเพิ่มกลับ ต้องใส่เหตุผล</p></div>
+</section></div></div><div class="dialog rounded-2xl bg-[var(--surface)] shadow-2xl" role="dialog" aria-modal="true" aria-label="เพิ่มทรัพย์ที่พบ">
+<div class="flex items-center justify-between border-b border-[var(--rule)] px-6 py-4"><h2 class="text-xl font-bold">เพิ่มทรัพย์ที่พบ</h2><button class="btn btn-ghost !px-0" aria-label="ปิดโดยไม่บันทึก">{i:x}</button></div>
+<div class="space-y-5 px-6 py-5"><label class="block"><span class="flabel">ชนิดทรัพย์</span><select class="field"><option>ที่ดิน</option></select></label>
+<label class="block"><span class="flabel">รายละเอียด</span><input class="field" value="โฉนดเลขที่ 67890 เขตบางเขน กรุงเทพฯ"></label>
+<div class="grid grid-cols-2 gap-4"><label><span class="flabel">มูลค่าประเมิน</span><input class="field" value="฿950,000"></label><label><span class="flabel">สถานะ</span><select class="field"><option>พบแล้ว</option></select></label></div>
+<label class="block"><span class="flabel">ติดตามอีกครั้งวันที่</span><span class="field flex items-center justify-between">15 ม.ค. 2570 {i:calendar-days}</span><span class="hint block">ขึ้นในปฏิทินและเตือนให้</span></label>
+<label class="block"><span class="flabel">หมายเหตุ</span> <span class="label">(ไม่บังคับ)</span><textarea class="field !h-auto block resize-none" rows="2">ขอสำเนาโฉนดเพื่อตรวจภาระผูกพัน</textarea></label></div>
+<div class="border-t border-[var(--rule)] px-6 py-4"><div class="flex justify-end gap-2"><button class="btn btn-ghost">ยกเลิก</button><button class="btn btn-primary">บันทึกทรัพย์</button></div>
+<p class="hint text-right">เพิ่มทรัพย์และนัดติดตาม · ยกเลิกเพื่อปิดโดยไม่บันทึก</p></div></div>
+</section>
+<template id="heavyTop">
+  <section class="rounded-xl border-2 border-[#e9b9b9] bg-[var(--errbg)] px-5 py-4 shadow-[0_6px_20px_rgba(20,46,67,.08)]">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div><p class="text-sm font-semibold text-[var(--err)]">ต้องทำตอนนี้ · ขั้นสืบพยาน</p><p class="text-lg font-bold">ยื่นบัญชีระบุพยาน <span class="text-base font-semibold text-[var(--err)]">· เลยกำหนดมา 2 วัน</span></p></div>
+      <div><div class="flex gap-2"><button class="btn btn-primary">เปิดงานนี้ {i:arrow-right}</button><button class="btn btn-outline">{i:check} ทำเสร็จแล้ว</button></div><p class="hint">ดูรายละเอียดงาน หรือบันทึกว่างานนี้เสร็จแล้ว</p></div>
+    </div>
+  </section>
+</template>  </main>
+</div>
+<script>
+  // header for tab scenes
+  document.querySelectorAll('[data-header-ref]').forEach((sec) => { sec.dataset.header = window[sec.dataset.headerRef]; });
+  document.querySelectorAll('.top').forEach((el) => { el.innerHTML = document.getElementById('heavyTop').innerHTML; });
+  // full-width, raised tab bar: equal columns, icon + label + count
+  const TABS = [['overview','{i:layout-dashboard}','ภาพรวม'],['tasks','{i:list-checks}','งาน'],['docs','{i:folder-open}','เอกสาร'],['calendar','{i:calendar-days}','นัดและปฏิทิน'],['parties','{i:users}','คู่ความ'],['finance','{i:wallet}','การเงิน'],['emails','{i:mail}','อีเมล'],['messages','{i:message-square}','ข้อความ']];
+  const HEAVY_COUNTS = {"tasks":"5 · เลยกำหนด 1","tasksAlert":1,"docs":24,"calendar":3,"parties":4,"finance":"฿34,400 ค้าง","emails":6,"messages":12};
+  document.querySelectorAll('nav[data-tabs]').forEach((nav) => {
+    const active = nav.dataset.tabs; const c = nav.dataset.counts ? JSON.parse(nav.dataset.counts) : HEAVY_COUNTS;
+    nav.className = 'sticky top-0 z-10 grid grid-cols-8 gap-1 overflow-x-auto rounded-xl border border-[var(--rule)] bg-white p-1.5 shadow-[0_4px_16px_rgba(20,46,67,.07)] max-md:grid-flow-col max-md:auto-cols-[minmax(108px,1fr)]';
+    nav.innerHTML = TABS.map(([k, icon, label]) => {
+      const on = k === active; const v = c[k]; const alert = c[k + 'Alert'];
+      const badge = v === undefined || v === '' ? '' : '<span class="mt-0.5 block text-xs ' + (alert ? 'font-bold text-[#a83232]' : on ? 'text-[#dbe4ec]' : 'text-[#52616b]') + '">' + v + '</span>';
+      return '<a class="flex flex-col items-center justify-center rounded-lg px-2 py-2.5 text-center font-semibold ' + (on ? 'bg-[#142e43] text-white shadow' : 'text-[#142e43] hover:bg-[#f3f1ea]') + '"><span class="text-lg leading-none">' + icon + '</span><span class="mt-1 whitespace-nowrap text-[15px]">' + label + '</span>' + badge + '</a>';
+    }).join('');
+  });
+
+  const steps = ['ก่อนฟ้อง','ยื่นฟ้อง','ยื่นคำให้การ','ไกล่เกลี่ย','สืบพยาน','รอคำพิพากษา','บังคับคดี','ปิดคดี'];
+  const tpl = document.getElementById('header').innerHTML;
+  document.querySelectorAll('[data-header]').forEach((section) => {
+    const h = JSON.parse(section.dataset.header);
+    const stepHtml = steps.map((label, i) => {
+      const bar = i < h.current ? 'bg-[#227052]' : i === h.current ? 'bg-[#142e43]' : 'bg-[#dedad0]';
+      const round = i === 0 ? ' rounded-l-full' : i === steps.length - 1 ? ' rounded-r-full' : '';
+      const text = i < h.current ? '<div class="mt-2 text-[#227052]">{i:check} ' + label + '</div>' : i === h.current ? '<div class="mt-2 font-bold">' + label + '</div><div class="text-[#8b6d32]">ขั้นปัจจุบัน</div>' : '<div class="mt-2 text-[#52616b]">' + label + '</div>';
+      return '<li><div class="h-2' + round + ' ' + bar + '"></div>' + text + '</li>';
+    }).join('');
+    section.querySelector('.hdr').innerHTML = tpl.replace('{ref}', h.ref).replace('{status}', h.status).replace('{statusClass}', h.statusClass).replace('{title}', h.title)
+      .replace('{chips}', h.chips.map((c) => '<span class="chip">' + c + '</span>').join('')).replace('{steps}', stepHtml);
+  });  // attributes hold raw JSON with icon tokens; drop them so the token swap only touches rendered markup
+  document.querySelectorAll('[data-header],[data-counts]').forEach((el) => { el.removeAttribute('data-header'); el.removeAttribute('data-counts'); });
+  document.body.innerHTML = document.body.innerHTML.replace(/\{i:([a-z0-9-]+)\}/g, '<i data-lucide="$1" class="lucide-i"></i>');
+  lucide.createIcons();
+  function alignTabs(){
+    document.querySelectorAll('.show [data-tabs]').forEach(nav=>{
+      const tab=nav.querySelector('a.text-white');
+      nav.scrollLeft=tab.offsetLeft-(nav.clientWidth-tab.offsetWidth)/2;
+    });
+  }
+  function showScene(){
+    const all=[...document.querySelectorAll('[data-scene]')];
+    const requested=new URLSearchParams(location.search).get('scene')||location.hash.slice(1);
+    const picker=document.querySelector('select[aria-label="เลือกฉาก"]');
+    if(picker)picker.style.display=requested?'none':'';
+    const current=all.find(s=>s.dataset.scene===requested)||all[0];
+    all.forEach(s=>s.classList.toggle('show',s===current));
+    window.scrollTo(0,0);
+    requestAnimationFrame(alignTabs);
+  }
+  if(!location.hash && !new URLSearchParams(location.search).has('scene') && !new URLSearchParams(location.search).has('embed')) {
+    const picker=document.createElement('select');
+    picker.setAttribute('aria-label','เลือกฉาก');
+    picker.className='block bg-white rounded-lg border-2 border-[#142e43] px-3 py-2 text-sm min-h-[44px] font-semibold shadow-xl m-4 md:fixed md:bottom-0 md:left-0 md:z-[100] md:w-52';
+    document.querySelectorAll('[data-scene]').forEach(s=>picker.add(new Option(s.dataset.scene,s.dataset.scene)));
+    picker.onchange=()=>location.search='?scene='+picker.value;
+    document.body.prepend(picker);
+  }
+  window.addEventListener('hashchange',showScene);
+  window.addEventListener('load',alignTabs);
+  window.addEventListener('resize',alignTabs);
+  showScene();
+</script></body></html>

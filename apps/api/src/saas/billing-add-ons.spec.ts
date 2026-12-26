@@ -21,7 +21,7 @@ describe('billing add-ons and usage', () => {
   };
   const tenant = { isOwner: (user: typeof owner) => user.firmRole === FirmRole.OWNER };
   const stripe = { client: { checkout: { sessions: { create } } } };
-  const service = new SubscriptionService(prisma as any, tenant as any, stripe as any, { getAppUrl: () => 'https://app.test' } as any, new PlanQuotaService(prisma as any));
+  const service = new SubscriptionService(prisma as any, tenant as any, stripe as any, { getAppUrl: () => 'https://app.test' } as any, new PlanQuotaService(prisma as any), {} as any);
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.firm.findUnique.mockResolvedValue({ id: 'f', name: 'Firm', stripeCustomerId: 'cus', subscriptionPlan: 'FREE', createdAt: new Date('2026-12-01'), quotaExempt: false });

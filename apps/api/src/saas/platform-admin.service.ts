@@ -32,7 +32,7 @@ const USER_WORK_RELATION_COUNTS: Prisma.UserCountOutputTypeSelect = Object.fromE
     .map((field) => [field.name, true]),
 );
 
-type FirmDeletionBlocker = { code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS'; count: number };
+type FirmDeletionBlocker = { code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS' | 'HAS_CLIENT_MONEY'; count: number };
 type UserDeletionBlocker = { code: 'SELF' | 'PLATFORM_ADMIN' };
 type UserDeletionMode = 'DELETE' | 'ANONYMIZE';
 
@@ -216,17 +216,19 @@ export class PlatformAdminService {
         name: true,
         slug: true,
         stripeSubscriptionId: true,
-        _count: { select: { members: true, cases: true, clients: true, invoices: true, receipts: true } },
+        _count: { select: { members: true, cases: true, clients: true, invoices: true, receipts: true, clientMoneyEntries: true } },
       },
     });
     if (!row) throw new NotFoundException('ไม่พบสำนักงาน');
 
-    const { stripeSubscriptionId, _count: { receipts, ...counts }, ...firm } = row;
+    const { stripeSubscriptionId, _count: { receipts, clientMoneyEntries, ...counts }, ...firm } = row;
     const blockers: FirmDeletionBlocker[] = [];
     if (stripeSubscriptionId && (stripeBilling ?? await this.stripeStillBilling(stripeSubscriptionId))) {
       blockers.push({ code: 'STRIPE_SUBSCRIPTION' });
     }
     if (receipts > 0) blockers.push({ code: 'HAS_RECEIPTS', count: receipts });
+    // Records of money held for clients must outlive the account, receipt or not.
+    if (clientMoneyEntries > 0) blockers.push({ code: 'HAS_CLIENT_MONEY', count: clientMoneyEntries });
 
     const documents = await db.document.count({ where: { case: { firmId } } });
     return { firm, counts: { ...counts, documents }, blockers };

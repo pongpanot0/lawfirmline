@@ -3,6 +3,7 @@ import { SetCustomFieldValuesDto } from '../custom-fields/dto/custom-field-value
 import { AdvanceJourneyDto } from './dto/advance-journey.dto';
 import {
   Controller,
+  Inject,
   Get,
   Post,
   Patch,
@@ -13,6 +14,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { CaseNumberLookupService } from './case-number-lookup.service';
 import { CasesService } from './cases.service';
 import { CreateCaseDto, UpdateCaseDto, CaseQueryDto, UpdateCaseAssignmentsDto } from './dto/case.dto';
 import { CreateCaseCommentDto } from './dto/case-comment.dto';
@@ -31,6 +33,9 @@ import { CaseCommentsService } from './case-comments.service';
 @Controller('cases')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class CasesController {
+  @Inject(CaseNumberLookupService)
+  private readonly numberLookup!: CaseNumberLookupService;
+
   constructor(
     private casesService: CasesService,
     private precedentAnalysisService: IntakePrecedentAnalysisService,
@@ -51,6 +56,11 @@ export class CasesController {
   @Get('progress')
   progress(@CurrentUser() user: AuthUser) {
     return this.casesService.progress(user);
+  }
+
+  @Get('lookup-number')
+  lookupNumber(@CurrentUser() user: AuthUser, @Query('number') number?: string) {
+    return this.numberLookup.lookup(user, number);
   }
 
   @Get(':id')

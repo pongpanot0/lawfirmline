@@ -23,6 +23,9 @@ import { CaseProceedingsService } from './case-proceedings.service';
 import { CaseProceedingsController } from './case-proceedings.controller';
 import { CourtWorkflowController } from './court-workflow.controller';
 import { CourtWorkflowService } from './court-workflow.service';
+import { CaseNumberLookupService } from './case-number-lookup.service';
+import { EnforcementController } from './enforcement.controller';
+import { EnforcementService } from './enforcement.service';
 
 @Module({
   imports: [FeePackagesModule, forwardRef(() => CalendarModule), forwardRef(() => NotificationsModule), forwardRef(() => IntakeModule), forwardRef(() => CargoClaimsModule), forwardRef(() => DeadlinesModule), ConflictCheckModule],
@@ -34,6 +37,7 @@ import { CourtWorkflowService } from './court-workflow.service';
     CaseMessageController,
     CaseProceedingsController,
     CourtWorkflowController,
+    EnforcementController,
   ],
   providers: [
     CasesService,
@@ -45,6 +49,8 @@ import { CourtWorkflowService } from './court-workflow.service';
     CaseCommentsService,
     CaseProceedingsService,
     CourtWorkflowService,
+    EnforcementService,
+    CaseNumberLookupService,
     FirmRoleGuard,
   ],
   exports: [CasesService, CaseMessageService, CaseCommentsService],

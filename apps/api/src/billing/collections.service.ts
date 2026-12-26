@@ -1,7 +1,7 @@
 import { resolveTemplate } from '../document-templates/document-templates.service';
 import { Injectable, Logger, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { AuthUser, FirmRole, hasFirmCapability } from '@lawfirm/shared';
-import { InvoiceStatus, Invoice, InvoicePayment, Prisma } from '../generated/prisma';
+import { InvoiceStatus, Invoice, InvoicePayment, PaymentMethod, Prisma } from '../generated/prisma';
 import { PrismaService } from '../prisma/prisma.module';
 import { CollectionFollowUpDto, RecordPaymentDto, ClearChequeDto } from './dto/billing.dto';
 import { agingBucket, daysOverdue, summarizeBuckets } from './receivables';
@@ -173,6 +173,19 @@ export class CollectionsService {
     invoiceId: string,
     dto: RecordPaymentDto,
   ) {
+    return this.prisma.$transaction((tx) => this.recordPaymentInTransaction(tx, user, invoiceId, dto)).catch(error => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('รายการรับเงินนี้ถูกบันทึกไปแล้ว ตรวจประวัติรับเงิน');
+      throw error;
+    });
+  }
+
+  /** For a caller that settles an invoice as part of a larger write. Lock order: Case first, then Invoice. */
+  async recordPaymentInTransaction(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    invoiceId: string,
+    dto: Omit<RecordPaymentDto, 'method'> & { method?: PaymentMethod },
+  ) {
     this.owner(user);
     const whtAmount = dto.whtAmount ?? 0;
     if (!Number.isFinite(dto.amount) || dto.amount <= 0 || !Number.isFinite(whtAmount) || whtAmount < 0) {
@@ -182,63 +195,58 @@ export class CollectionsService {
     if (Number.isNaN(receivedAt.getTime()) || bangkokDayKey(receivedAt) > bangkokDayKey(new Date())) {
       throw new BadRequestException('วันที่รับเงินต้องเป็นวันที่รับจริงและไม่อยู่ในอนาคต');
     }
-    return this.prisma.$transaction(async (tx) => {
-      // Lock the invoice row first so two concurrent payments can't both read
-      // the same outstanding balance and overpay under Read Committed.
-      await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${invoiceId} AND "firmId" = ${user.firmId} FOR UPDATE`;
-      const invoice = await tx.invoice.findFirst({
-        where: { id: invoiceId, firmId: user.firmId },
-        include: { payments: true },
-      });
-      if (!invoice) throw new NotFoundException('Invoice not found');
-      if (dto.templateId) await resolveTemplate(tx, user.firmId, 'RECEIPT', invoice.billToCustomerId, dto.templateId);
-      if (dto.createRequestId) {
-        const existing = await tx.invoicePayment.findUnique({ where: { firmId_createRequestId: { firmId: user.firmId, createRequestId: dto.createRequestId } }, include: { receipts: { where: { voidedAt: null } } } });
-        if (existing) {
-          if (existing.invoiceId !== invoiceId || existing.amount !== dto.amount || existing.receivedAt.toISOString().slice(0, 10) !== receivedAt.toISOString().slice(0, 10) || existing.method !== (dto.method ?? 'TRANSFER') || (existing.note ?? '') !== (dto.note ?? '') || existing.whtAmount !== whtAmount || existing.whtRate !== (dto.whtRate ?? null) || (existing.whtCertificateNo ?? '') !== (dto.whtCertificateNo ?? '')) {
-            throw new ConflictException('รายการรับเงินนี้ถูกบันทึกไปแล้วด้วยข้อมูลอื่น ตรวจประวัติรับเงินก่อนบันทึกซ้ำ');
-          }
-          return { invoice, payment: existing, receipt: existing.receipts[0] ?? null, outstanding: round(invoice.totalAmount - settledAmount(invoice.payments)) };
-        }
-      }
-      if (invoice.status === InvoiceStatus.DRAFT) {
-        throw new BadRequestException('ต้องส่งใบแจ้งหนี้ก่อนบันทึกรับเงิน');
-      }
-      if (invoice.status === InvoiceStatus.PAID) {
-        throw new BadRequestException('ใบแจ้งหนี้นี้ชำระครบแล้ว');
-      }
-      const paidSoFar = settledAmount(invoice.payments);
-      const outstandingBefore = round(invoice.totalAmount - paidSoFar);
-      if (round(dto.amount + whtAmount) > outstandingBefore) {
-        throw new BadRequestException('ยอดรับรวมภาษีหัก ณ ที่จ่ายเกินยอดค้าง กรุณาลดยอด');
-      }
-      const payment = await tx.invoicePayment.create({
-        data: {
-          firmId: user.firmId,
-          invoiceId,
-          amount: dto.amount,
-          whtAmount,
-          whtRate: dto.whtRate,
-          whtCertificateNo: dto.whtCertificateNo,
-          clearedAt: dto.method === 'CHEQUE' ? null : receivedAt,
-          method: dto.method,
-          receivedAt,
-          createRequestId: dto.createRequestId,
-          note: dto.note,
-          recordedById: user.id,
-        },
-      });
-      const receipt = dto.method === 'CHEQUE' ? null : await issueReceipt(tx, user.firmId, invoice, payment, receivedAt, undefined, dto.templateId);
-      const outstanding = round(outstandingBefore - (dto.method === 'CHEQUE' ? 0 : dto.amount + whtAmount));
-      const updatedInvoice: Invoice =
-        outstanding <= 0.005
-          ? await tx.invoice.update({ where: { id: invoiceId, firmId: user.firmId }, data: { status: InvoiceStatus.PAID } })
-          : invoice;
-      return { invoice: updatedInvoice, payment, receipt, outstanding };
-    }).catch(error => {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('รายการรับเงินนี้ถูกบันทึกไปแล้ว ตรวจประวัติรับเงิน');
-      throw error;
+    // Lock the invoice row first so two concurrent payments can't both read
+    // the same outstanding balance and overpay under Read Committed.
+    await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${invoiceId} AND "firmId" = ${user.firmId} FOR UPDATE`;
+    const invoice = await tx.invoice.findFirst({
+      where: { id: invoiceId, firmId: user.firmId },
+      include: { payments: true },
     });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    if (dto.templateId) await resolveTemplate(tx, user.firmId, 'RECEIPT', invoice.billToCustomerId, dto.templateId);
+    if (dto.createRequestId) {
+      const existing = await tx.invoicePayment.findUnique({ where: { firmId_createRequestId: { firmId: user.firmId, createRequestId: dto.createRequestId } }, include: { receipts: { where: { voidedAt: null } } } });
+      if (existing) {
+        if (existing.invoiceId !== invoiceId || existing.amount !== dto.amount || existing.receivedAt.toISOString().slice(0, 10) !== receivedAt.toISOString().slice(0, 10) || existing.method !== (dto.method ?? 'TRANSFER') || (existing.note ?? '') !== (dto.note ?? '') || existing.whtAmount !== whtAmount || existing.whtRate !== (dto.whtRate ?? null) || (existing.whtCertificateNo ?? '') !== (dto.whtCertificateNo ?? '')) {
+          throw new ConflictException('รายการรับเงินนี้ถูกบันทึกไปแล้วด้วยข้อมูลอื่น ตรวจประวัติรับเงินก่อนบันทึกซ้ำ');
+        }
+        return { invoice, payment: existing, receipt: existing.receipts[0] ?? null, outstanding: round(invoice.totalAmount - settledAmount(invoice.payments)) };
+      }
+    }
+    if (invoice.status === InvoiceStatus.DRAFT) {
+      throw new BadRequestException('ต้องส่งใบแจ้งหนี้ก่อนบันทึกรับเงิน');
+    }
+    if (invoice.status === InvoiceStatus.PAID) {
+      throw new BadRequestException('ใบแจ้งหนี้นี้ชำระครบแล้ว');
+    }
+    const paidSoFar = settledAmount(invoice.payments);
+    const outstandingBefore = round(invoice.totalAmount - paidSoFar);
+    if (round(dto.amount + whtAmount) > outstandingBefore) {
+      throw new BadRequestException('ยอดรับรวมภาษีหัก ณ ที่จ่ายเกินยอดค้าง กรุณาลดยอด');
+    }
+    const payment = await tx.invoicePayment.create({
+      data: {
+        firmId: user.firmId,
+        invoiceId,
+        amount: dto.amount,
+        whtAmount,
+        whtRate: dto.whtRate,
+        whtCertificateNo: dto.whtCertificateNo,
+        clearedAt: dto.method === 'CHEQUE' ? null : receivedAt,
+        method: dto.method,
+        receivedAt,
+        createRequestId: dto.createRequestId,
+        note: dto.note,
+        recordedById: user.id,
+      },
+    });
+    const receipt = dto.method === 'CHEQUE' ? null : await issueReceipt(tx, user.firmId, invoice, payment, receivedAt, undefined, dto.templateId);
+    const outstanding = round(outstandingBefore - (dto.method === 'CHEQUE' ? 0 : dto.amount + whtAmount));
+    const updatedInvoice: Invoice =
+      outstanding <= 0.005
+        ? await tx.invoice.update({ where: { id: invoiceId, firmId: user.firmId }, data: { status: InvoiceStatus.PAID } })
+        : invoice;
+    return { invoice: updatedInvoice, payment, receipt, outstanding };
   }
 
   async clearCheque(user: AuthUser, invoiceId: string, paymentId: string, dto: ClearChequeDto) {

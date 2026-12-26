@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { Lock, MessageSquare, Sparkles, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CargoClaimPanel } from '@/components/cargo/CargoClaimPanel';
+import { CaseStatus } from '@lawfirm/shared';
+import { EnforcementSection } from '@/components/cases/EnforcementSection';
+import { useAuth } from '@/lib/auth';
 import type { CaseDetail, TaskItem } from '@/lib/api';
 import v2 from '@/components/case-page/v2.module.css';
 import type { CaseTabId } from '@/lib/case-tabs';
@@ -20,8 +23,25 @@ const CaseClosingReportPanel = dynamic(() => import('@/components/cases/CaseClos
 
 function useChannel() { return useState<'team' | 'client'>('team'); }
 
-export function CaseSectionContent({ tab, caseId, legalCase, thread, showAiAnalysis, setShowAiAnalysis, onChanged, onTasksChanged, onOpenSuggestions }: { tab: CaseTabId; caseId: string; legalCase: CaseDetail; thread: string | null; showAiAnalysis: boolean; setShowAiAnalysis: (value: boolean) => void; onChanged: () => void; onTasksChanged: (tasks: TaskItem[]) => void; onOpenSuggestions: () => void }) {
+type SectionProps = { caseId: string; legalCase: CaseDetail; onChanged: () => void } & (
+  | { tab: 'overview' }
+  | { tab: Exclude<CaseTabId, 'overview'>; thread: string | null; showAiAnalysis: boolean;
+      setShowAiAnalysis: (value: boolean) => void; onTasksChanged: (tasks: TaskItem[]) => void; onOpenSuggestions: () => void }
+);
+
+export function CaseSectionContent(props: SectionProps) {
   const [channel, setChannel] = useChannel();
+  const { token } = useAuth();
+  const { caseId, legalCase, onChanged } = props;
+  if (props.tab === 'overview') {
+    const judgments = legalCase.proceedings?.map(p => [p.courtLevel, p.judgmentAmount]);
+    return token && <EnforcementSection
+      key={JSON.stringify([caseId, legalCase.stage, legalCase.partyRole, judgments])}
+      token={token} caseId={caseId} onChanged={onChanged}
+      readOnly={legalCase.status === CaseStatus.CLOSED || legalCase.status === CaseStatus.ARCHIVED}
+    />;
+  }
+  const { tab, thread, showAiAnalysis, setShowAiAnalysis, onTasksChanged, onOpenSuggestions } = props;
   return <>
       {tab === 'tasks' && (
         <div

@@ -1,8 +1,18 @@
-import { parseFlexibleDate, formatIsoDate, todayInBangkok } from './date-parse.util';
+import { parseHearingTime, parseFlexibleDate, formatIsoDate, todayInBangkok } from './date-parse.util';
 
 describe('parseFlexibleDate', () => {
   // 2026-09-19 07:00 UTC = 14:00 Bangkok
   const now = new Date('2026-09-19T07:00:00Z');
+
+  it('reads Thai dates and clock times without inventing minutes', () => {
+    expect(parseFlexibleDate('๑๙ มกราคม พ.ศ. ๒๕๗๐', now)).toBe('2027-01-19');
+    expect(parseFlexibleDate('๑๙/๑/๒๕๗๐', now)).toBe('2027-01-19');
+    expect(parseHearingTime('๙.๐๐ นาฬิกา')).toBe('09:00');
+    expect(parseHearingTime('9')).toBeNull();
+    expect(parseFlexibleDate('19/1', now, true)).toBeNull();
+    expect(parseFlexibleDate('19 มกราคม', now, true)).toBeNull();
+    expect(parseHearingTime('24:60')).toBeNull();
+  });
 
   it('handles relative Thai words', () => {
     expect(parseFlexibleDate('วันนี้', now)).toBe('2026-09-19');

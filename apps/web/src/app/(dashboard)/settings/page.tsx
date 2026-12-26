@@ -14,6 +14,7 @@ import { CaseNumberPrefixCard } from '@/components/settings/CaseNumberPrefixCard
 import { AiConnectionsSection } from '@/components/settings/AiConnectionsSection';
 import { AiFirmSettings } from '@/components/settings/AiFirmSettings';
 import { MicrosoftAccountsSection } from '@/components/settings/MicrosoftAccountsSection';
+import { CalendarFeedCard } from '@/components/settings/CalendarFeedCard';
 import { hasFirmCapability, type FirmCapability } from '@lawfirm/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -306,7 +307,7 @@ function SettingsContent() {
   );
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className={view === 'integrations' ? 'mx-auto max-w-[1088px]' : 'mx-auto max-w-4xl'}>
       <PageHeader title={d.settings.title} description="บัญชีของคุณ การแจ้งเตือน ความปลอดภัย และการเชื่อมต่อ" />
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-l-4 border-l-[var(--color-brass)] bg-[var(--operations-highlight)] p-5">
         <div className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">{user?.firstName?.slice(0, 1)}{user?.lastName?.slice(0, 1)}</div>
@@ -314,7 +315,7 @@ function SettingsContent() {
       </div>
       <Tabs value={view} onValueChange={setView} className="mb-6">
         <TabsList className="grid grid-cols-2 gap-0 rounded-lg bg-card sm:flex sm:flex-nowrap">
-          {views.map((v) => { const Icon = { profile: UserRound, notifications: Bell, security: Shield, integrations: Link2, office: Building2 }[v.key]; return <TabsTrigger className="min-w-0 gap-2 whitespace-normal sm:flex-1" key={v.key} value={v.key}><Icon className="size-4 shrink-0" aria-hidden />{v.label}</TabsTrigger>; })}
+          {views.map((v) => { const Icon = { profile: UserRound, notifications: Bell, security: Shield, integrations: Link2, office: Building2 }[v.key]; return <TabsTrigger className="min-w-0 gap-2 px-1 sm:flex-1" key={v.key} value={v.key}><Icon className="size-4 shrink-0" aria-hidden />{v.label}</TabsTrigger>; })}
         </TabsList>
       </Tabs>
 
@@ -409,18 +410,23 @@ function SettingsContent() {
       )}
 
       {view === 'integrations' && (
-        <div className="space-y-6"><AiConnectionsSection /><Card>
-          <CardContent className="space-y-4 p-6">
-            {lineStatusRow}
-            <Separator />
-            <MicrosoftAccountsSection>
-              <Link href="/settings/outlook-folders" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
-                <FolderSync className="h-4 w-4" aria-hidden />
-                จับคู่โฟลเดอร์ Outlook / OneDrive กับคดี
-              </Link>
-            </MicrosoftAccountsSection>
-          </CardContent>
-        </Card>{linePersonalCard}</div>
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="space-y-4 p-6">
+              {lineStatusRow}
+              <Separator />
+              <MicrosoftAccountsSection>
+                <Link href="/settings/outlook-folders" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
+                  <FolderSync className="h-4 w-4" aria-hidden />
+                  จับคู่โฟลเดอร์ Outlook / OneDrive กับคดี
+                </Link>
+              </MicrosoftAccountsSection>
+            </CardContent>
+          </Card>
+          {user && <CalendarFeedCard key={`${user.firmId}:${user.id}`} />}
+          {linePersonalCard}
+          <AiConnectionsSection />
+        </div>
       )}
 
       {view === 'office' && (

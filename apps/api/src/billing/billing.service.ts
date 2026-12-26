@@ -15,7 +15,7 @@ import { FileStorageService } from '../common/services/file-storage.service';
 import { AssignmentNotifierService } from '../notifications/assignment-notifier.service';
 import { randomUUID } from 'crypto';
 import { settledAmount } from './settlement';
-import { unbilledExpenseWhere, unbilledTimeWhere } from './unbilled';
+import { PAID_FROM_CLIENT_MONEY, unbilledExpenseWhere, unbilledTimeWhere } from './unbilled';
 import {
   CreateTimeEntryDto,
   UpdateTimeEntryDto,
@@ -701,6 +701,7 @@ export class BillingService {
     if (expense.invoiceId) {
       throw new BadRequestException('รายการนี้ออกใบแจ้งหนี้ไปแล้ว แก้ที่ใบแจ้งหนี้แทน');
     }
+    if (expense.clientMoneyEntryId) throw new BadRequestException(PAID_FROM_CLIENT_MONEY);
     return this.prisma.expense.update({
       where: { id: expenseId },
       data: { billable },
@@ -732,6 +733,10 @@ export class BillingService {
       if (expense.userId !== user.id && !hasFirmCapability(user.firmRole, 'approveExpenses')) {
         throw new ForbiddenException('ส่งเบิกได้เฉพาะรายการของตัวเอง');
       }
+    }
+
+    if (dto.status === ExpenseStatus.REJECTED && expense.clientMoneyEntryId) {
+      throw new BadRequestException(PAID_FROM_CLIENT_MONEY);
     }
 
     // Claim-round expenses must be approved/paid/rejected as a batch.
@@ -773,7 +778,8 @@ export class BillingService {
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.expense.updateMany({
-        where: { id: expenseId, status: expense.status, claimId: null },
+        where: { id: expenseId, status: expense.status, claimId: null,
+          ...(dto.status === ExpenseStatus.REJECTED ? { clientMoneyEntryId: null } : {}) },
         data,
       });
       if (!changed.count) throw new ConflictException('สถานะค่าใช้จ่ายเปลี่ยนแล้ว กรุณาโหลดล่าสุด');
@@ -1193,10 +1199,11 @@ export class BillingService {
     const trimmed = this.assertWriteOffReason(reason);
     const expense = await this.prisma.expense.findFirst({
       where: { id: expenseId, ...this.getFirmExpenseFilter(user.firmId) },
-      select: { id: true, caseId: true, invoiceId: true, writtenOffAt: true, billable: true, status: true, amount: true },
+      select: { id: true, caseId: true, invoiceId: true, clientMoneyEntryId: true, writtenOffAt: true, billable: true, status: true, amount: true },
     });
     if (!expense) throw new NotFoundException('Expense not found');
     if (expense.invoiceId) throw new ConflictException('รายการนี้ออกใบแจ้งหนี้ไปแล้ว ตัดทิ้งไม่ได้');
+    if (expense.clientMoneyEntryId) throw new ConflictException(PAID_FROM_CLIENT_MONEY);
     if (expense.writtenOffAt) throw new ConflictException('รายการนี้ถูกตัดทิ้งไปแล้ว');
     if (!expense.billable) throw new ConflictException('สำนักงานออกค่าใช้จ่ายนี้เอง ไม่ได้เรียกเก็บ ตัดทิ้งไม่ได้');
     if (expense.status !== ExpenseStatus.APPROVED && expense.status !== ExpenseStatus.PAID) {
