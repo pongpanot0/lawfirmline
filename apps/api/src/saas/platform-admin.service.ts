@@ -23,6 +23,7 @@ const ACCOUNT_ONLY_USER_RELATIONS = new Set([
   'dailyDigestLogs',
   'licenseReminderLogs',
   'auditLogs',
+  'announcementSeen',
 ]);
 
 // New list relations must count as work until explicitly classified as account-only.

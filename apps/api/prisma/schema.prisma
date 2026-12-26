@@ -702,6 +702,7 @@ model User {
   receivedCoachingNotes  CoachingNote[]     @relation("CoachingNoteRecipient")
   authoredCoachingNotes  CoachingNote[]     @relation("CoachingNoteAuthor")
   appFeedback            AppFeedback[]
+  announcementSeen       AnnouncementSeen[]
   mcpConnections         McpConnection[]
   id                     String             @id @default(uuid())
   email                  String             @unique
@@ -3732,4 +3733,38 @@ model CaseFeeMilestone {
   invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   @@index([firmId, status])
   @@index([caseId])
+}
+
+model Announcement {
+  id               String             @id @default(uuid())
+  title            String             @default("")
+  body             String             @default("")
+  imagePath        String?
+  imageMime        String?
+  showWeb          Boolean            @default(false)
+  showMobile       Boolean            @default(false)
+  webPath          String?
+  mobilePath       String?
+  minMobileVersion String?
+  roles            FirmRole[]         @default([])
+  startsOn         DateTime           @db.Date
+  endsOn           DateTime           @db.Date
+  publishedAt      DateTime?
+  createdById      String
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  seenBy           AnnouncementSeen[]
+
+  @@index([publishedAt, startsOn])
+}
+
+model AnnouncementSeen {
+  announcementId String
+  userId         String
+  seenAt         DateTime     @default(now())
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, userId])
+  @@index([userId, seenAt])
 }

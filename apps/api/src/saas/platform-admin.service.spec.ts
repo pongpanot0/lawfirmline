@@ -277,7 +277,7 @@ describe('PlatformAdminService user deletion', () => {
     expect(select._count.select).toMatchObject({ caseComments: true, assignments: true, leaveRequests: true, observedTasks: true, addedObservations: true });
     for (const field of [
       'sessions', 'mfaCodes', 'passwordResetTokens', 'firmMembers', 'deviceTokens', 'mcpConnections',
-      'notifications', 'notificationPreferences', 'dailyDigestLogs', 'licenseReminderLogs', 'auditLogs',
+      'notifications', 'notificationPreferences', 'dailyDigestLogs', 'licenseReminderLogs', 'auditLogs', 'announcementSeen',
     ]) {
       expect(select._count.select).not.toHaveProperty(field);
     }
