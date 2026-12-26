@@ -19,6 +19,7 @@ import { SuperadminFeedback } from '@/components/feedback-app/SuperadminFeedback
 import { AnnouncementsPanel } from '@/components/superadmin/AnnouncementsPanel';
 import { DeleteUserDialog } from '@/components/superadmin/DeleteUserDialog';
 import { DeleteFirmDialog } from '@/components/superadmin/DeleteFirmDialog';
+import { ReferralReviewPanel } from '@/components/superadmin/ReferralReviewPanel';
 
 const STATUSES: PlatformFirm['subscriptionStatus'][] = ['TRIAL', 'ACTIVE', 'PAST_DUE', 'CANCELED', 'EXPIRED'];
 const PLANS = ['FREE', 'SOLO', 'TEAM', 'FIRM', 'PROFESSIONAL'] as const;
@@ -42,7 +43,7 @@ const endOfBangkokDay = (value: string) => new Date(`${value}T23:59:59+07:00`).t
 
 export default function SuperadminPage() {
   const { token } = useAuth();
-  const [topTab, setTopTab] = useState<'firms' | 'feedback' | 'announcements'>('firms');
+  const [topTab, setTopTab] = useState<'firms' | 'feedback' | 'referrals' | 'announcements'>('firms');
   const [feedbackOpen, setFeedbackOpen] = useState<number | null>(null);
   const refreshSummary = () => {
     if (!token) return;
@@ -94,27 +95,29 @@ export default function SuperadminPage() {
 
   return (
     <div>
-      <div className="mb-5 flex w-full border-b border-border sm:mb-6">
-        {([['firms', 'สำนักงาน'], ['feedback', 'Feedback'], ['announcements', 'ประกาศ']] as const).map(([id, label]) => (
+      <div className="mb-6 flex w-full flex-wrap border-b border-border">
+        {([['firms', 'สำนักงาน'], ['feedback', 'Feedback'], ['referrals', 'การแนะนำ'], ['announcements', 'ประกาศ']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
             aria-pressed={topTab === id}
             data-superadmin-tab={id}
             onClick={() => setTopTab(id)}
-            className={`min-h-11 flex-1 whitespace-nowrap border-b-2 px-1 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring sm:py-4 sm:text-base ${
-              topTab === id ? 'border-primary' : 'border-transparent text-muted-foreground'
+            className={`min-h-11 flex-1 whitespace-nowrap border-b-2 px-2 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring sm:p-4 sm:text-base ${
+              topTab === id ? 'border-primary' : 'border-transparent'
             }`}
           >
             {label}
             {id === 'feedback' && feedbackOpen !== null && (
-              <span className="ml-2 rounded-full bg-muted px-2 py-1 text-sm max-sm:sr-only">{feedbackOpen} รอดำเนินการ</span>
+              <span className="ml-1 rounded-full bg-muted px-2 py-1 text-xs sm:ml-2 sm:text-sm">{feedbackOpen}<span className="sr-only md:not-sr-only"> รอดำเนินการ</span></span>
             )}
           </button>
         ))}
       </div>
       {topTab === 'announcements' ? (
         token && <AnnouncementsPanel token={token} />
+      ) : topTab === 'referrals' ? (
+        token && <ReferralReviewPanel token={token} />
       ) : topTab === 'feedback' ? (
         token && <SuperadminFeedback token={token} open={feedbackOpen} refreshSummary={refreshSummary} />
       ) : (

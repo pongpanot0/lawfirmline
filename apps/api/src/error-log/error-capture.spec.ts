@@ -3,9 +3,9 @@ import { ErrorCaptureFilter, ErrorCaptureLogger } from './error-capture';
 
 const errors = { record: jest.fn() };
 
-function httpHost(user?: { id: string; firmId: string }) {
+function httpHost(user?: { id: string; firmId: string }, originalUrl = '/cases/1?x=1') {
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-  const req = { method: 'POST', originalUrl: '/cases/1?x=1', headers: { 'user-agent': 'jest' }, user };
+  const req = { method: 'POST', originalUrl, headers: { 'user-agent': 'jest' }, user };
   const host = {
     getType: () => 'http',
     switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }),
@@ -32,6 +32,11 @@ describe('ErrorCaptureFilter', () => {
   it('records an unknown error as 500', () => {
     filter.catch(new TypeError('x is undefined'), httpHost().host);
     expect(errors.record).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 500, context: 'TypeError' }));
+  });
+
+  it('never records the secret in a calendar address', () => {
+    filter.catch(new Error('db down'), httpHost(undefined, '/calendar-feed/s3cret-token.ics?x=1').host);
+    expect(errors.record).toHaveBeenCalledWith(expect.objectContaining({ path: '/calendar-feed/[redacted]' }));
   });
 
   it('ignores 4xx', () => {

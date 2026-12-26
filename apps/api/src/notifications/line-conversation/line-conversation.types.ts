@@ -1,4 +1,6 @@
 export enum FlowType {
+  DATE_PHOTO = 'DATE_PHOTO',
+  COURT_RESULT = 'COURT_RESULT',
   CASE = 'CASE',
   TASK = 'TASK',
   TODO = 'TODO',
@@ -13,6 +15,20 @@ export enum FlowType {
 
 export enum ConversationStep {
   SELECT_ACTION = 'SELECT_ACTION',
+
+  DATE_PHOTO_ASK = 'DATE_PHOTO_ASK',
+  DATE_PHOTO_PICK_DATE = 'DATE_PHOTO_PICK_DATE',
+  DATE_PHOTO_TIME = 'DATE_PHOTO_TIME',
+  DATE_PHOTO_CASE_SEARCH = 'DATE_PHOTO_CASE_SEARCH',
+  DATE_PHOTO_CASE_PICK = 'DATE_PHOTO_CASE_PICK',
+  DATE_PHOTO_CONFIRM = 'DATE_PHOTO_CONFIRM',
+  DATE_PHOTO_EDIT_PICK_FIELD = 'DATE_PHOTO_EDIT_PICK_FIELD',
+  DATE_PHOTO_EDIT_VALUE = 'DATE_PHOTO_EDIT_VALUE',
+  COURT_RESULT_OUTCOME = 'COURT_RESULT_OUTCOME',
+  COURT_RESULT_DATE = 'COURT_RESULT_DATE',
+  COURT_RESULT_TIME = 'COURT_RESULT_TIME',
+  COURT_RESULT_KIND = 'COURT_RESULT_KIND',
+  COURT_RESULT_CONFIRM = 'COURT_RESULT_CONFIRM',
 
   CASE_TITLE = 'CASE_TITLE',
   CASE_CLIENT_SEARCH = 'CASE_CLIENT_SEARCH',
@@ -97,4 +113,19 @@ export interface ConversationSession {
   target: ConversationTarget;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Keep each Flex caption under its own action, including when the label wraps. */
+export function withActionHints<T extends { contents: { footer: { contents: object[] } } }>(
+  card: T, hints: string[],
+) {
+  const { footer } = card.contents;
+  const columns = footer.contents.map((button, i) => ({
+    type: 'box', layout: 'vertical', flex: 1, spacing: 'xs',
+    contents: [
+      button,
+      { type: 'text', text: hints[i], size: 'xxs', color: '#52616B', align: 'center', wrap: true },
+    ],
+  }));
+  return { ...card, contents: { ...card.contents, footer: { ...footer, contents: columns } } };
 }

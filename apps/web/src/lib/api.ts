@@ -1,3 +1,6 @@
+import type { EnforcementAssetView, EnforcementRecoveryView, EnforcementView } from '@lawfirm/shared';
+import type { ClientMoneyMethod, ClientMoneySummary, ClientMoneyView } from '@lawfirm/shared';
+import type { CalendarFeedScope, CalendarFeedStatus, ReferralOverview, ReferralReviewRow, ReferralStatus } from '@lawfirm/shared';
 import type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem, IntakeDecision, POLICY_TYPES, ServiceMethod, TemplateLayout } from '@lawfirm/shared';
 import type { CustomFieldDefinitionDto, CustomFieldEntity, CustomFieldValue } from '@lawfirm/shared';
 import type { BillingUsage, AiCreditsEstimate, AddOnKind } from '@lawfirm/shared';
@@ -11,6 +14,14 @@ import type { DailyBriefData, MatterBrief, McpNoticeDraft, SecretaryCard, Outloo
 
 export type { AnswerDeadlineItem, AnswerExtensionItem, CourtFollowUpItem } from '@lawfirm/shared';
 export type { CaseProceedingItem } from './proceedings';
+export type { EnforcementAssetView, EnforcementRecoveryView, EnforcementView } from '@lawfirm/shared';
+
+export type UpdateEnforcementInput = Partial<Pick<EnforcementView,
+  'decreeAt' | 'writAt' | 'officeFiledAt' | 'officeName' | 'officeFileNo' | 'nextSearchAt'>>;
+export type CreateEnforcementAssetInput = Pick<EnforcementAssetView, 'kind' | 'description'> &
+  Partial<Pick<EnforcementAssetView, 'estimatedValue' | 'status' | 'nextAt' | 'note'>>;
+export type CreateEnforcementRecoveryInput = Pick<EnforcementRecoveryView, 'amount' | 'receivedAt'> &
+  Partial<Pick<EnforcementRecoveryView, 'assetId' | 'note'>>;
 
 /** A lawyer's licence (พ.ร.บ.ทนายความ); expiry is YYYY-MM-DD, null for LIFETIME or unset. */
 export interface LawyerLicense {
@@ -789,6 +800,7 @@ export interface ExpenseItem {
   billable?: boolean;
   /** ตั้งแล้วแปลว่าออกใบแจ้งหนี้ไปแล้ว แก้ไม่ได้ */
   invoiceId?: string | null;
+  clientMoneyEntryId?: string | null;
   paidFromAdvanceId?: string | null;
   paidFromAdvance?: { id: string; issuedById: string } | null;
   /** ตัดทิ้ง (write-off) แล้ว — ไม่เข้าใบแจ้งหนี้ แต่ยกเลิกได้ถ้ายังไม่ออกบิล */
@@ -1102,7 +1114,7 @@ export interface PlatformFirmMember {
 export interface PlatformFirmDeletionPreview {
   firm: Pick<PlatformFirm, 'id' | 'name' | 'slug'>;
   counts: { members: number; cases: number; clients: number; documents: number; invoices: number };
-  blockers: Array<{ code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS'; count: number }>;
+  blockers: Array<{ code: 'STRIPE_SUBSCRIPTION' } | { code: 'HAS_RECEIPTS' | 'HAS_CLIENT_MONEY'; count: number }>;
 }
 
 export interface PlatformUserDeletionPreview {
@@ -1252,10 +1264,19 @@ export interface FirmInvoiceItem {
   clientName: string;
 }
 
+export type CreateClientMoneyEntryInput = {
+  occurredAt: string;
+  createRequestId: string;
+} & (
+  | { kind: 'DEPOSIT' | 'REFUND'; amount: number; method: ClientMoneyMethod; note?: string }
+  | { kind: 'EXPENSE'; expenseId: string }
+  | { kind: 'INVOICE'; invoiceId: string; amount: number }
+);
+
 export interface InvoicePaymentItem {
   id: string;
   amount: number;
-  method: 'TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER';
+  method: 'TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER' | 'CLIENT_MONEY';
   receivedAt: string;
   note?: string | null;
   recordedById: string;
@@ -2202,7 +2223,10 @@ export const api = {
       body: JSON.stringify({ refreshToken }),
     }),
 
-  register: (data: Record<string, string>) =>
+  lookupReferral: (code: string) =>
+    request<{ firmName: string }>(`/public/referrals/${encodeURIComponent(code)}`, { token: '', refreshAuth: false }),
+
+  register: (data: { firmName: string; firstName: string; lastName: string; email: string; password: string; ref?: string }) =>
     request<import('@lawfirm/shared').LoginResponse>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -2228,6 +2252,8 @@ export const api = {
 
   getBillingHistory: (token: string) =>
     request<BillingInvoiceItem[]>('/saas/billing/history', { token }),
+
+  getReferralOverview: (token: string) => request<ReferralOverview>('/saas/billing/referral', { token }),
 
   /** Returns a Stripe Checkout URL; the browser goes there to pay. */
   checkout: (token: string, plan: string, billingPeriod?: 'MONTHLY' | 'YEARLY', paymentMethod: 'card' | 'promptpay' = 'card') =>
@@ -2419,6 +2445,9 @@ export const api = {
     return request<CaseListItem[]>(`/cases${qs ? `?${qs}` : ''}`, { token });
   },
 
+  lookupCaseNumber: (token: string, number: string) =>
+    request<(Pick<CaseItem, 'id' | 'ownRef' | 'title'> & { courtName: string | null; leadLawyerName: string })[]>(`/cases/lookup-number?number=${encodeURIComponent(number)}`, { token }),
+
   getCase: (token: string, id: string) =>
     request<CaseDetail>(`/cases/${id}`, { token }),
 
@@ -2604,6 +2633,14 @@ export const api = {
 
   getLawyers: (token: string) => request<UserItem[]>('/users/lawyers', { token }),
   getMembers: (token: string) => request<{ id: string; firstName: string; lastName: string }[]>('/users/members', { token }),
+
+  getCalendarFeed: (token: string) => request<CalendarFeedStatus>('/calendar/feed', { token }),
+  rotateCalendarFeed: (token: string, scope: CalendarFeedScope) =>
+    request<{ url: string; scope: CalendarFeedScope }>('/calendar/feed', {
+      method: 'POST', token, silent: true, body: JSON.stringify({ scope }),
+    }),
+  revokeCalendarFeed: (token: string) =>
+    request<void>('/calendar/feed', { method: 'DELETE', token, silent: true }),
 
   getAvailability: (token: string, data: { userIds: string[]; date: string; excludeEventId?: string }) =>
     request<AvailabilityResult>('/calendar/availability', { token, method: 'POST', body: JSON.stringify(data) }),
@@ -2832,6 +2869,12 @@ export const api = {
     request<{ deleted: boolean }>(`/deadline-rules/${id}`, { method: 'DELETE', token }),
 
   getPlatformOverview: (token: string) => request<PlatformOverview>('/platform/overview', { token }),
+  getPlatformReferrals: (token: string, status?: ReferralStatus) =>
+    request<ReferralReviewRow[]>(`/platform/referrals${status ? `?status=${status}` : ''}`, { token }),
+  reviewReferral: (token: string, id: string, action: 'approve' | 'reject' | 'recheck') =>
+    request<{ id: string; status?: 'APPROVED' | 'REJECTED' }>(`/platform/referrals/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST', token, silent: true,
+    }),
 
   getPlatformFirms: (token: string, q?: string) =>
     request<PlatformFirm[]>(`/platform/firms${q ? `?q=${encodeURIComponent(q)}` : ''}`, { token }),
@@ -2883,6 +2926,27 @@ export const api = {
 
   recordService: (token: string, caseId: string, data: { servedAt: string; method: `${ServiceMethod}` }) =>
     request<ProceedingActionResult>(`/cases/${caseId}/proceedings/service`, { method: 'POST', token, body: JSON.stringify(data) }),
+
+  getEnforcement: (token: string, caseId: string) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement`, { token }),
+
+  updateEnforcement: (token: string, caseId: string, data: UpdateEnforcementInput) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement`, { method: 'PATCH', token, body: JSON.stringify(data) }),
+
+  createEnforcementAsset: (token: string, caseId: string, data: CreateEnforcementAssetInput) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/assets`, { method: 'POST', token, body: JSON.stringify(data) }),
+
+  updateEnforcementAsset: (token: string, caseId: string, id: string, data: Partial<CreateEnforcementAssetInput>) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/assets/${id}`, { method: 'PATCH', token, body: JSON.stringify(data) }),
+
+  deleteEnforcementAsset: (token: string, caseId: string, id: string) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/assets/${id}`, { method: 'DELETE', token }),
+
+  createEnforcementRecovery: (token: string, caseId: string, data: CreateEnforcementRecoveryInput) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/recoveries`, { method: 'POST', token, body: JSON.stringify(data) }),
+
+  voidEnforcementRecovery: (token: string, caseId: string, id: string, reason: string) =>
+    request<EnforcementView>(`/cases/${caseId}/enforcement/recoveries/${id}/void`, { method: 'POST', token, body: JSON.stringify({ reason }) }),
 
   getCourtFollowUps: (token: string, caseId: string) =>
     request<CourtFollowUpItem[]>(`/cases/${caseId}/follow-ups`, { token }),
@@ -3357,6 +3421,22 @@ export const api = {
     return request<FirmTimesheetResponse>(`/time-entries?${qs.toString()}`, { token });
   },
 
+  getClientMoney: (token: string, caseId: string) =>
+    request<ClientMoneyView>(`/cases/${encodeURIComponent(caseId)}/client-money`, { token }),
+
+  createClientMoneyEntry: (token: string, caseId: string, input: CreateClientMoneyEntryInput) =>
+    request<ClientMoneyView>(`/cases/${encodeURIComponent(caseId)}/client-money`, {
+      token, method: 'POST', body: JSON.stringify(input),
+    }),
+
+  voidClientMoneyEntry: (token: string, caseId: string, entryId: string, reason: string) =>
+    request<ClientMoneyView>(`/cases/${encodeURIComponent(caseId)}/client-money/${encodeURIComponent(entryId)}/void`, {
+      token, method: 'POST', body: JSON.stringify({ reason }),
+    }),
+
+  getClientMoneySummary: (token: string) =>
+    request<ClientMoneySummary>('/billing/client-money/summary', { token }),
+
   getInvoices: (token: string, caseId: string) =>
     request<InvoiceItem[]>(`/cases/${caseId}/billing/invoices`, { token }),
 
@@ -3597,7 +3677,7 @@ export const api = {
   analyzeDraftFiles: (token: string, files: File[]) => {
     const body = new FormData();
     files.forEach((file) => body.append('files', file));
-    return request<BatchAnalysisResult>('/documents/analyze-batch', { method: 'POST', token, ai: true, body });
+    return request<BatchAnalysisResult>('/documents/analyze-batch', { method: 'POST', token, ai: true, silent: true, body });
   },
 
   analyzeExistingDocument: (token: string, caseId: string, documentId: string) =>
@@ -4532,6 +4612,11 @@ export interface LineLinkCodeResponse {
 
 /** A case field the document analysis can offer a value for. */
 export type SuggestibleField =
+  | 'blackCaseNumber'
+  | 'redCaseNumber'
+  | 'filedAt'
+  | 'plaintiffNames'
+  | 'defendantNames'
   | 'title'
   | 'opposingParty'
   | 'courtName'
@@ -4561,7 +4646,7 @@ export type SuggestibleField =
  */
 export interface FieldSuggestion {
   field: SuggestibleField;
-  /** ISO instant for dates, a plain decimal for amounts, otherwise the text. */
+  /** YYYY-MM-DD for filedAt, ISO instant for other dates, decimal for amounts, newline-separated party names. */
   value: string;
   sourceFilename: string | null;
   sourceExcerpt: string;

@@ -21,6 +21,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthUser, hasFirmCapability } from '@lawfirm/shared';
 import { InvitationService } from './invitation.service';
+import { ReferralService } from './referral.service';
 import { SubscriptionService } from './subscription.service';
 import { TenantService } from './tenant.service';
 import { AuthService } from '../auth/auth.service';
@@ -35,6 +36,7 @@ export class SaasController {
   constructor(
     private invitations: InvitationService,
     private subscriptions: SubscriptionService,
+    private referrals: ReferralService,
     private tenant: TenantService,
     private auth: AuthService,
     private prisma: PrismaService,
@@ -60,6 +62,14 @@ export class SaasController {
   @SkipSubscription()
   getBillingHistory(@CurrentUser() user: AuthUser) {
     return this.subscriptions.getBillingHistory(user);
+  }
+
+  @Get('billing/referral')
+  @UseGuards(JwtAuthGuard, FirmRoleGuard)
+  @RequireCapability('manageSubscription')
+  @SkipSubscription()
+  getReferral(@CurrentUser() user: AuthUser) {
+    return this.referrals.overview(user);
   }
 
   @Post('billing/checkout')
@@ -247,5 +257,17 @@ export class PublicInviteController {
   @SkipSubscription()
   get(@Param('token') token: string) {
     return this.invitations.getByToken(token);
+  }
+}
+
+@Controller('public/referrals')
+export class PublicReferralController {
+  constructor(private referrals: ReferralService) {}
+
+  @Get(':code')
+  @AuthThrottle()
+  @SkipSubscription()
+  get(@Param('code') code: string) {
+    return this.referrals.lookup(code);
   }
 }

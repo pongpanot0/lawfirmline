@@ -22,6 +22,7 @@ import { RegisterDto } from '../auth/dto/register.dto';
 import { CaseTypesService } from '../case-types/case-types.service';
 import { DeadlineRulesService } from '../deadlines/deadline-rules.service';
 import { EmailService } from '../notifications/email.service';
+import { ReferralService } from './referral.service';
 
 @Injectable()
 export class SaasAuthService {
@@ -31,6 +32,7 @@ export class SaasAuthService {
     private caseTypes: CaseTypesService,
     private deadlineRules: DeadlineRulesService,
     private email: EmailService,
+    private referrals: ReferralService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthUser> {
@@ -80,6 +82,7 @@ export class SaasAuthService {
 
       await this.caseTypes.provisionDefaults(firm.id, tx);
       await this.deadlineRules.provisionDefaults(tx);
+      await this.referrals.attach(tx, dto.ref, firm.id);
 
       await tx.auditLog.create({
         data: {

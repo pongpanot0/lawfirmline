@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { BillingUsageSection } from '@/components/billing/BillingUsageSection';
+import { ReferralCard } from '@/components/billing/ReferralCard';
 import { BillingPeriodToggle } from '@/components/billing/BillingPeriodToggle';
 import { useDashboardT, useLocale } from '@/components/landing/LocaleProvider';
 import { dateLocale, fmt } from '@/lib/i18n/dashboard';
@@ -209,6 +210,8 @@ function BillingPageContent() {
           <p className="mt-0.5 text-sm text-muted-foreground">{d.billing.seatsHint}</p>
         </div>
       </section>
+
+      <ReferralCard key={user.firmId} token={authToken()} />
 
       <BillingUsageSection token={authToken()} owner={owner} initialTopup={searchParams.get('topup') === 'ai'} returned={searchParams.get('addon') === '1'} />
 

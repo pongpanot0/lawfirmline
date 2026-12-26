@@ -957,7 +957,7 @@ export default function CaseDetailPage() {
               <span className={v2.chip}><User aria-hidden="true" size="1.1em" /> ลูกความ <b>{clientDisplay ?? 'ยังไม่ระบุ'}</b></span>
               <span className={v2.chip}><Scale aria-hidden="true" size="1.1em" /> {legalCase.courtName || legalCase.blackCaseNumber ? <>{legalCase.courtName ?? 'ศาล'}{legalCase.blackCaseNumber && <> · <b>{legalCase.blackCaseNumber}</b></>}</> : <>ศาล <b>ยังไม่ระบุ</b></>}</span>
               {legalCase.leadLawyer && <span className={v2.chip}><Briefcase aria-hidden="true" size="1.1em" /> เจ้าของคดี <b>{legalCase.leadLawyer.firstName} {legalCase.leadLawyer.lastName}</b>{legalCase.assignments.some(a => a.user.id !== legalCase.leadLawyer.id) && ` · ทีมอีก ${legalCase.assignments.filter(a => a.user.id !== legalCase.leadLawyer.id).length} คน`}</span>}
-              <span className={v2.chip}><CalendarDays aria-hidden="true" size="1.1em" /> นัดถัดไป <b>{upcomingEvents[0] ? `${upcomingEvents[0].title} ${new Date(upcomingEvents[0].startAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' })} ${new Date(upcomingEvents[0].startAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })}` : 'ยังไม่มี'}</b></span>
+              <span className={v2.chip}><CalendarDays aria-hidden="true" size="1.1em" className="shrink-0" /> <span className="whitespace-nowrap">นัดถัดไป</span> <b>{upcomingEvents[0] ? `${upcomingEvents[0].title} ${new Date(upcomingEvents[0].startAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' })} ${new Date(upcomingEvents[0].startAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })}` : 'ยังไม่มี'}</b></span>
               {legalCase.claimedAmount != null && <span className={v2.chip}><Wallet aria-hidden="true" size="1.1em" /> ทุนทรัพย์ <b>{Number(legalCase.claimedAmount).toLocaleString('th-TH')} บาท</b></span>}
             </div>
           </div>
@@ -1081,6 +1081,7 @@ export default function CaseDetailPage() {
         aria-labelledby="case-tab-overview"
         className="min-w-0"
       >
+      <CaseSectionContent tab="overview" caseId={id} legalCase={legalCase} onChanged={loadCase} />
       <div className="grid min-w-0 gap-5 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 lg:col-span-2">
           <section data-testid="case-information" className={`${v2.card} p-5`}>

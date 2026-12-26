@@ -258,14 +258,14 @@ export interface CollectionInvoice {
 
 export interface InvoicePaymentItem {
   id: string; invoiceId: string; amount: number; receivedAt: string;
-  method: 'TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER'; note: string | null;
+  method: 'TRANSFER' | 'CHEQUE' | 'CASH' | 'OTHER' | 'CLIENT_MONEY'; note: string | null;
   invoice?: { invoiceNumber: string };
   createRequestId?: string | null;
   clearedAt?: string | null;
   whtAmount?: number;
 }
 
-export const PAYMENT_METHOD_LABEL = { TRANSFER: 'โอนเงิน', CHEQUE: 'เช็ค', CASH: 'เงินสด', OTHER: 'อื่น ๆ' } as const;
+export const PAYMENT_METHOD_LABEL = { TRANSFER: 'โอนเงิน', CHEQUE: 'เช็ค', CASH: 'เงินสด', OTHER: 'อื่น ๆ', CLIENT_MONEY: 'หักจากเงินรับฝาก' } as const;
 
 export interface CollectionDetail extends CollectionInvoice {
   lineItems: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number; taxClass?: string }>;

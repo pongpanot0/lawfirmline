@@ -28,7 +28,7 @@ describe('LINE app feedback', () => {
     router = new LineBotRouterService(line, { resolve: jest.fn().mockResolvedValue(user) } as any, store,
       flow, flow, flow, flow, flow, {} as any, {} as any, { originForSlug: () => 'https://example.com' } as any, flow,
       { handle: jest.fn().mockResolvedValue(null) } as any,
-      { caseQuery: jest.fn().mockReturnValue(null) } as any, flow, secretary, {} as any, feedback);
+      { caseQuery: jest.fn().mockReturnValue(null) } as any, flow, secretary, {} as any, feedback, flow, flow);
   });
 
   function start(flowType = FlowType.APP_FEEDBACK, target = dm) {

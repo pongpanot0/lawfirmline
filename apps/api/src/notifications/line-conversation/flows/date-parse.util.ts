@@ -1,3 +1,4 @@
+import { arabicDigits } from '../../../common/utils/case-number';
 import { QuickReplyItem } from '../../line-messaging.service';
 
 const BANGKOK_TZ = 'Asia/Bangkok';
@@ -48,8 +49,8 @@ function toIso(year: number, month: number, day: number): string | null {
  * the text is not a date we are confident about (a bare "15" is rejected on
  * purpose — `new Date('15')` silently means the year 2015).
  */
-export function parseFlexibleDate(text: string, now: Date = new Date()): string | null {
-  const raw = text.trim();
+export function parseFlexibleDate(text: string, now: Date = new Date(), requireYear = false): string | null {
+  const raw = arabicDigits(text).replace(/พ\.?\s*ศ\.?\s*(?=\d{4}$)/, '').trim();
   if (!raw) return null;
   const today = todayInBangkok(now);
 
@@ -62,7 +63,7 @@ export function parseFlexibleDate(text: string, now: Date = new Date()): string 
     'สัปดาห์หน้า': 7,
     'อาทิตย์หน้า': 7,
   };
-  if (raw in relative) return addDays(today, relative[raw]);
+  if (!requireYear && Object.prototype.hasOwnProperty.call(relative, raw)) return addDays(today, relative[raw]);
 
   const isoMatch = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
   if (isoMatch) {
@@ -71,6 +72,7 @@ export function parseFlexibleDate(text: string, now: Date = new Date()): string 
 
   const dmyMatch = raw.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/);
   if (dmyMatch) {
+    if (requireYear && !dmyMatch[3]) return null;
     const day = Number(dmyMatch[1]);
     const month = Number(dmyMatch[2]);
     const year = dmyMatch[3] ? normaliseYear(Number(dmyMatch[3])) : Number(today.slice(0, 4));
@@ -79,6 +81,7 @@ export function parseFlexibleDate(text: string, now: Date = new Date()): string 
 
   const thaiMatch = raw.match(/^(\d{1,2})\s*([ก-๙.]+)\s*(\d{2,4})?$/);
   if (thaiMatch) {
+    if (requireYear && !thaiMatch[3]) return null;
     const month = THAI_MONTHS[thaiMatch[2]];
     if (!month) return null;
     const year = thaiMatch[3] ? normaliseYear(Number(thaiMatch[3])) : Number(today.slice(0, 4));
@@ -86,6 +89,11 @@ export function parseFlexibleDate(text: string, now: Date = new Date()): string 
   }
 
   return null;
+}
+
+export function parseHearingTime(text: string): string | null {
+  const match = arabicDigits(text.trim()).match(/^(?:เวลา\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:\s*(?:น\.?|นาฬิกา))?$/);
+  return match ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
 }
 
 /** Human-readable label for a stored ISO date, e.g. "15 ก.ย. 2026". */
