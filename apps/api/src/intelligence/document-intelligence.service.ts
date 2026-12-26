@@ -667,9 +667,9 @@ export class DocumentIntelligenceService {
       let from = 0;
       for (const match of text.matchAll(/(?<!\d)(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{1,2}\s*[ก-๎.]+\s*(?:พ\.?\s*ศ\.?\s*)?(?:\d{4}|\d{2}))(?!\d)/g)) {
         // Only the words between the previous date and this one say what this date is.
-        const label = text.slice(from, match.index).slice(-60);
+        const label = text.slice(from, match.index);
         from = match.index + match[0].length;
-        if (parseFlexibleDate(match[0], now, true) === date && /ยื่น|ฟ้อง/.test(label) && !NOT_FILING_DATE.test(label)) return date;
+        if (parseFlexibleDate(match[0], now, true) === date && /ยื่น|ฟ้อง/.test(label.slice(-60)) && !NOT_FILING_DATE.test(label)) return date;
       }
       return null;
     }

@@ -84,7 +84,8 @@ export class ReferralService {
   async reviewList(status?: ReferralStatus): Promise<ReferralReviewRow[]> {
     const rows = await this.prisma.referral.findMany({
       where: status ? { status } : {}, include: { referrerFirm: FIRM_SUMMARY, referredFirm: FIRM_SUMMARY },
-      orderBy: { createdAt: 'desc' }, take: 200,
+      // Work waiting for a decision comes oldest first, so nothing waits beyond the limit unseen.
+      orderBy: { createdAt: status === 'PAID' ? 'asc' : 'desc' }, take: 200,
     });
     const side = (firm: (typeof rows)[number]['referrerFirm'], rewardedAt: Date | null) => ({
       firmId: firm.id, firmName: firm.name, ownerEmail: firm.members[0]?.user.email ?? null, rewardedAt: rewardedAt?.toISOString() ?? null,

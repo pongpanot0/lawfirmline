@@ -16,7 +16,7 @@ describe('LineBotRouter — notification buttons and chat questions', () => {
   const result = { begin: jest.fn(), handle: jest.fn() } as any;
   const agenda = { getMyDay: jest.fn() } as any;
   const config = { get: jest.fn(() => 'https://app.example.com') } as any;
-  const store = { acceptPhoto: jest.fn(() => true), get: jest.fn(), start: jest.fn((s) => s), update: jest.fn((_id, patch) => ({ ...patch })), clear: jest.fn() } as any;
+  const store = { acceptPhoto: jest.fn(() => true), forgetPhoto: jest.fn(), get: jest.fn(), start: jest.fn((s) => s), update: jest.fn((_id, patch) => ({ ...patch })), clear: jest.fn() } as any;
   const reviewFlow = { begin: jest.fn(), handle: jest.fn() } as any;
   const quickActions = { handle: jest.fn() } as any;
   const query = { caseQuery: jest.fn(), openTasks: jest.fn(), findCase: jest.fn() } as any;
@@ -48,6 +48,12 @@ describe('LineBotRouter — notification buttons and chat questions', () => {
     await router.routeImage('L1', 'm', dm);
     expect(photo.start).toHaveBeenCalledWith(user, 'L1', 'm', dm);
     expect(line.getMessageContent).not.toHaveBeenCalled();
+  });
+
+  it('lets LINE redeliver a photo whose account lookup failed', async () => {
+    auth.resolve.mockRejectedValueOnce(new Error('db'));
+    await expect(router.routeImage('L1', 'm', dm)).rejects.toThrow('db');
+    expect(store.forgetPhoto).toHaveBeenCalledWith('m');
   });
 
   it('keeps the latest photo when account lookups finish in reverse order', async () => {

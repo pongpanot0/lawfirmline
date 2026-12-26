@@ -170,6 +170,7 @@ export class LineCourtResultFlowService {
     }
     // Keep the session busy while saving, but invalidate the button immediately.
     const busy = this.store.update(session.lineUserId, { target: session.target, data: { ...d, token: undefined } })!;
+    let kept = false;
     try {
       const state = workspace.state as unknown as CourtDayStateDto;
       const saved = await this.court.save(user, d.eventId, {
@@ -180,6 +181,7 @@ export class LineCourtResultFlowService {
           nextAt: d.nextHearing ? nextAt(d).toISOString() : '',
         },
       });
+      kept = true;
       const latest = await this.court.get(user, d.eventId);
       if (!latest.workspace.completedAt) {
         if (latest.workspace.version !== saved.version || latest.event.updatedAt.toISOString() !== d.updatedAt) {
@@ -198,7 +200,9 @@ export class LineCourtResultFlowService {
       if (this.store.current(busy)) this.store.clear(session.lineUserId);
       if (error instanceof NotFoundException || error instanceof ForbiddenException) return this.reply(session, unavailable);
       this.logger.warn('LINE court result could not be recorded');
-      return this.reply(session, 'บันทึกผลไม่สำเร็จครับ กรุณาตรวจข้อมูลนัดในสำนวน');
+      return this.reply(session, kept
+        ? 'เก็บผลไว้แล้วครับ แต่ยังปิดนัดไม่สำเร็จ เปิดนัดนี้ในสำนวนเพื่อบันทึกให้เสร็จ'
+        : 'บันทึกผลไม่สำเร็จครับ กรุณาตรวจข้อมูลนัดในสำนวน');
     }
     if (this.store.current(busy)) this.store.clear(session.lineUserId);
     await this.reply(session, completed);

@@ -151,6 +151,16 @@ describe('LINE court result', () => {
     expect(db.caseActivity.create).not.toHaveBeenCalled();
   });
 
+  it('says the result is kept when only closing the hearing fails', async () => {
+    await begin();
+    await answer('ผล');
+    jest.spyOn(court, 'complete').mockRejectedValueOnce(new Error('db'));
+    await answer(action(0));
+    expect(workspace.state.outcome).toBe('ผล');
+    expect(lastText()).toContain('เก็บผลไว้แล้ว');
+    expect(lastText()).not.toContain('บันทึกผลไม่สำเร็จ');
+  });
+
   it('will not complete another editor’s state between save and re-read', async () => {
     await begin();
     await answer('ผล');

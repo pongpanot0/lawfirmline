@@ -4,7 +4,7 @@ import { AuthUser, EventType, FirmRole } from '@lawfirm/shared';
 import { CalendarService } from '../../../calendar/calendar.service';
 import { CaseAccessService } from '../../../common/services/case-access.service';
 import { PlanQuotaService } from '../../../common/services/plan-quota.service';
-import { sameCaseNumber } from '../../../common/utils/case-number';
+import { mayHoldCaseNumber, sameCaseNumber } from '../../../common/utils/case-number';
 import { HearingNotice, HearingNoticeExtractionService } from '../../../intelligence/hearing-notice-extraction.service';
 import { PrismaService } from '../../../prisma/prisma.module';
 import { FirmLinkService } from '../../firm-link.service';
@@ -199,7 +199,7 @@ export class LineDatePhotoFlowService {
     const rows = await this.prisma.case.findMany({
       where: { AND: [this.access.getCaseFilterForUser(user), {
         OR: term ? [{ title: contains }, { ownRef: contains }, { blackCaseNumber: contains }, { redCaseNumber: contains }]
-          : [{ blackCaseNumber: { not: null } }, { redCaseNumber: { not: null } }],
+          : [...mayHoldCaseNumber('blackCaseNumber', notice.blackCaseNumber), ...mayHoldCaseNumber('redCaseNumber', notice.redCaseNumber)],
       }] },
       select: selectCase, orderBy: { updatedAt: 'desc' }, take: term ? 10 : undefined,
     });

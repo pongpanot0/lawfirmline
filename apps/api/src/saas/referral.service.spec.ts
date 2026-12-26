@@ -121,6 +121,13 @@ describe('ReferralService', () => {
     expect(firms.host.currentPeriodEnd.toISOString()).toBe('2099-05-10T00:00:00.000Z');
   });
 
+  it('lists the longest waiting payment first, so none falls off the end of the queue', async () => {
+    db.referral.findMany.mockResolvedValue([]);
+    await service.reviewList('PAID');
+    await service.reviewList();
+    expect(db.referral.findMany.mock.calls.map(([query]: any) => query.orderBy.createdAt)).toEqual(['asc', 'desc']);
+  });
+
   it('reviews a referral only once and only after payment', async () => {
     await expect(service.review(admin, 'r1', 'APPROVED')).rejects.toThrow('ยังไม่จ่ายเงิน');
     referral.status = 'PAID';

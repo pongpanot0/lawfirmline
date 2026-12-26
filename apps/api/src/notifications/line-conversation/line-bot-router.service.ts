@@ -430,7 +430,10 @@ export class LineBotRouterService {
       // A slower account lookup for an earlier image must not replace a newer one.
       this.pendingPhotos.set(lineUserId, messageId);
       try {
-        const user = await this.auth.resolve(lineUserId);
+        const user = await this.auth.resolve(lineUserId).catch((error) => {
+          this.store.forgetPhoto(messageId);
+          throw error;
+        });
         if (!user || this.pendingPhotos.get(lineUserId) !== messageId) return;
         return this.photoFlow.start(user, lineUserId, messageId, target);
       } finally {

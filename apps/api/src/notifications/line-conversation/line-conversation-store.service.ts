@@ -18,6 +18,11 @@ export class LineConversationStoreService {
     return true;
   }
 
+  /** The photo was never handled, so its redelivery must be accepted. */
+  forgetPhoto(messageId: string): void {
+    this.photos.delete(messageId);
+  }
+
   // Target-only updates keep the same data. A new step or replacement photo does not.
   current(session: ConversationSession): boolean {
     return this.get(session.lineUserId)?.data === session.data;

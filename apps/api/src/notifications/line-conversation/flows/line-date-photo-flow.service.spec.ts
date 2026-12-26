@@ -159,6 +159,12 @@ describe('LINE notice photo', () => {
     expect(session()).toBeUndefined();
   });
 
+  it('asks the database only for cases that can hold the number on the notice', async () => {
+    await read();
+    const { OR } = db.case.findMany.mock.calls[0][0].where.AND[1];
+    expect(OR).toEqual([['181', '2569'], ['๑๘๑', '๒๕๖๙']].map(parts => ({ AND: parts.map(contains => ({ blackCaseNumber: { contains } })) })));
+  });
+
   it('asks for search if nothing matches, restores a failed write and supports discard', async () => {
     db.case.findMany.mockResolvedValueOnce([]);
     await read();
