@@ -12,7 +12,7 @@ import { AnnouncementSheet } from './AnnouncementSheet';
 const FETCH_INTERVAL = 10 * 60 * 1000;
 
 export interface AnnouncementVisit {
-  fetched: boolean;
+  /** Last time the answer was used: a sheet shown, or nothing to show. A dropped answer does not count. */
   lastFetchAt: number | null;
 }
 
@@ -33,31 +33,47 @@ export function AnnouncementHost({ visit }: { visit: React.RefObject<Announcemen
 
   useLayoutEffect(() => {
     setAnnouncement(null);
-    if (!home) visit.current.fetched = false;
-    if (!eligible || visit.current.fetched) return;
+    if (!eligible) return;
 
     let active = true;
+    let busy = false;
+    let timer: ReturnType<typeof setTimeout>;
     const promptsAtEntry = promptCount();
-    const timer = setTimeout(async () => {
+    // One prompt per home visit, whichever came first. LockGate or leaving home ends the visit.
+    const canShow = () => active && isActive() && promptCount() === promptsAtEntry;
+
+    async function attempt() {
+      const { lastFetchAt } = visit.current;
+      if (busy || !canShow() || (lastFetchAt !== null && Date.now() - lastFetchAt < FETCH_INTERVAL)) return;
+      busy = true;
       try {
-        if (!active || !isActive() || !(await hasSeenWalkthrough())) return;
-        const now = Date.now();
-        const { lastFetchAt } = visit.current;
-        if (!active || !isActive() || (lastFetchAt !== null && now - lastFetchAt < FETCH_INTERVAL)) return;
-        visit.current = { fetched: true, lastFetchAt: now };
+        if (!(await hasSeenWalkthrough()) || !canShow()) return;
         const { announcement: next } = await getNextAnnouncement();
-        if (!active || !isActive() || !next || promptCount() !== promptsAtEntry) return;
-        if (!claimPrompt('announcement')) return;
+        if (next && (!canShow() || !claimPrompt('announcement'))) return;
+        visit.current.lastFetchAt = Date.now();
+        if (!next) return;
         pendingSeen.current = next.id;
         setAnnouncement(next);
       } catch {
         // An offline or unavailable announcement never interrupts home.
+      } finally {
+        busy = false;
       }
-    }, 800);
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(() => void attempt(), 800);
+    }
+    schedule();
+    // Coming back to the app retries what a call or an app switch interrupted, and lets someone
+    // who never leaves home see a new announcement.
+    const appState = AppState.addEventListener('change', (state) => { if (state === 'active') schedule(); });
 
     return () => {
       active = false;
       clearTimeout(timer);
+      appState.remove();
       pendingSeen.current = null;
       releasePrompt('announcement');
     };

@@ -194,7 +194,7 @@ function AppStack() {
   const { scale } = useDisplayPreferences();
   const insets = useSafeAreaInsets();
   // Survive LockGate replacing its children, but reset with SessionRoot's user/firm key.
-  const announcementVisit = useRef<AnnouncementVisit>({ fetched: false, lastFetchAt: null });
+  const announcementVisit = useRef<AnnouncementVisit>({ lastFetchAt: null });
   useReadOnlyCreateGuard();
   useScreenTracking();
   return (
