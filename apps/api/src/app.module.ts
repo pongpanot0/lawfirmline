@@ -3,6 +3,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PracticeSetupModule } from './practice-setup/practice-setup.module';
 import { LawyerLicenseModule } from './lawyer-license/lawyer-license.module';
 import { PaperFilesModule } from './paper-files/paper-files.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
 import { AppFeedbackModule } from './app-feedback/app-feedback.module';
 import { ErrorLogModule } from './error-log/error-log.module';
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
@@ -69,6 +70,7 @@ import { McpModule } from './mcp/mcp.module';
     PrismaModule,
     ErrorLogModule,
     AppFeedbackModule,
+    AnnouncementsModule,
     CommonModule,
     HealthModule,
     AuthModule,

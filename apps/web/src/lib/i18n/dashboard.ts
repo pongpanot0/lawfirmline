@@ -4,6 +4,7 @@ export type DashboardCopy = typeof dashboardCopy.th;
 
 export const dashboardCopy = {
   th: {
+    announcement: { badge: 'ใหม่', close: 'ปิด', tryIt: 'ลองใช้เลย', dismiss: 'ปิดประกาศ' },
     common: {
       loading: 'กำลังโหลด...',
       loadingApp: 'กำลังโหลด Samnuan...',
@@ -1179,6 +1180,7 @@ export const dashboardCopy = {
     },
   },
   en: {
+    announcement: { badge: 'New', close: 'Close', tryIt: 'Try it', dismiss: 'Close announcement' },
     common: {
       loading: 'Loading...',
       loadingApp: 'Loading Samnuan...',

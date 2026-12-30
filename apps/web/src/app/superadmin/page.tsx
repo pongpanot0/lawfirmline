@@ -16,6 +16,7 @@ import { SideDrawer } from '@/components/ui/SideDrawer';
 import { LoadFailed } from '@/components/ui/LoadFailed';
 import { EmptyState, Skeleton } from '@/components/ui/misc';
 import { SuperadminFeedback } from '@/components/feedback-app/SuperadminFeedback';
+import { AnnouncementsPanel } from '@/components/superadmin/AnnouncementsPanel';
 import { DeleteUserDialog } from '@/components/superadmin/DeleteUserDialog';
 import { DeleteFirmDialog } from '@/components/superadmin/DeleteFirmDialog';
 import { ReferralReviewPanel } from '@/components/superadmin/ReferralReviewPanel';
@@ -42,7 +43,7 @@ const endOfBangkokDay = (value: string) => new Date(`${value}T23:59:59+07:00`).t
 
 export default function SuperadminPage() {
   const { token } = useAuth();
-  const [topTab, setTopTab] = useState<'firms' | 'feedback' | 'referrals'>('firms');
+  const [topTab, setTopTab] = useState<'firms' | 'feedback' | 'referrals' | 'announcements'>('firms');
   const [feedbackOpen, setFeedbackOpen] = useState<number | null>(null);
   const refreshSummary = () => {
     if (!token) return;
@@ -95,11 +96,12 @@ export default function SuperadminPage() {
   return (
     <div>
       <div className="mb-6 flex w-full flex-wrap border-b border-border">
-        {([['firms', 'สำนักงาน'], ['feedback', 'Feedback'], ['referrals', 'การแนะนำ']] as const).map(([id, label]) => (
+        {([['firms', 'สำนักงาน'], ['feedback', 'Feedback'], ['referrals', 'การแนะนำ'], ['announcements', 'ประกาศ']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
             aria-pressed={topTab === id}
+            data-superadmin-tab={id}
             onClick={() => setTopTab(id)}
             className={`min-h-11 flex-1 whitespace-nowrap border-b-2 px-2 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring sm:p-4 sm:text-base ${
               topTab === id ? 'border-primary' : 'border-transparent'
@@ -112,7 +114,9 @@ export default function SuperadminPage() {
           </button>
         ))}
       </div>
-      {topTab === 'referrals' ? (
+      {topTab === 'announcements' ? (
+        token && <AnnouncementsPanel token={token} />
+      ) : topTab === 'referrals' ? (
         token && <ReferralReviewPanel token={token} />
       ) : topTab === 'feedback' ? (
         token && <SuperadminFeedback token={token} open={feedbackOpen} refreshSummary={refreshSummary} />

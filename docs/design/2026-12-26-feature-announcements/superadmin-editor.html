@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="th"><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600&family=Trirong:wght@600&display=swap"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>เขียนประกาศ · Samnuan</title><style>
+:root{--paper:#f7f4ed;--card:#fffdfa;--ink:#142e43;--muted:#52616b;--border:#dedfdb;--input:#a5afb3;--accent:#e8eff1;--soft:#edeae3;--good:#227052;--red:#a83232;--shadow:0 4px 16px rgb(20 46 67 / .06);--display:Trirong,"Noto Sans Thai",serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Noto Sans Thai",system-ui,sans-serif}h1,h2,h3,p,figure{margin:0}h1,.headline{font:600 30px/1.45 var(--display);overflow-wrap:anywhere}h2{font-size:18px;font-weight:600}p,small{color:var(--muted)}small{font-size:13px}svg{flex:none;display:block}a,button,input,textarea{color:inherit;font:inherit}button,a,.btn,.badge,.chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}button,a,.btn{cursor:pointer;border:0;min-height:44px;min-width:44px;padding:8px 16px;background:none;border-radius:8px;font-weight:600;font-size:14px;transition:background-color .13s}button:hover,a:hover,.btn:hover{background:var(--accent)}:focus-visible,.date:focus-within{outline:3px solid #2f5677;outline-offset:3px}button:active,a:active,.btn:active{opacity:.8}.primary{color:var(--card);background:var(--ink)}.primary:hover{background:#243c50}.outline{border:1px solid var(--input);background:var(--card)}.card{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.spread{justify-content:space-between}.badge{padding:3px 9px;font-size:13px;font-weight:600;border-radius:4px;background:var(--accent);gap:6px}.chip{font-size:14px;gap:5px}
+[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.console{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}.console strong{font-size:16px}.console span{font-size:14px;color:var(--muted)}.console button{margin-left:auto;font-weight:500;padding-inline:12px}
+main{max-width:1280px;margin:auto;padding:24px 16px 48px}.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:24px}.tabs>*{flex:1;border-radius:0;border-bottom:2px solid transparent;font-size:16px;padding:16px 4px;color:var(--muted)}.tabs [aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+@media(max-width:640px){.console{display:grid;grid-template-columns:1fr auto;gap:0 4px}.console span{grid-row:2;font-size:12px}.console button{grid-row:1/3;grid-column:2;padding-inline:4px}.tabs>*{font-size:14px;padding-block:12px}main{padding-top:12px}h1{font-size:25px}.tabs{margin-bottom:20px}}
+
+.popup{position:relative;background:var(--card);border-radius:16px;box-shadow:0 8px 24px rgba(15,42,68,.14),0 2px 6px rgba(15,42,68,.08);width:min(480px,100%);overflow:auto;max-height:94dvh}
+.hero{aspect-ratio:16/9;overflow:hidden}.hero>img{width:100%;height:100%;object-fit:contain}
+.close{position:absolute;right:10px;top:10px;border-radius:50%;padding:0;background:var(--card);box-shadow:var(--shadow)}
+.copy{padding:24px}.headline{font-size:26px;margin:8px 0 4px}.copy p{font-size:16px;line-height:1.65;overflow-wrap:anywhere;text-wrap:balance}.copy p,.headline{white-space:pre-wrap}.actions{margin-top:24px;justify-content:flex-end}.actions>*{font-size:15px;min-width:80px}
+.native{--ink:#0f2a44;--card:white;--muted:#5b6573;--paper:#f4f5f7;--accent:#fff1d1;--input:#8c939d;--display:Anuphan,system-ui;font-family:system-ui,sans-serif}
+.native .popup{border-radius:16px 16px 0 0;max-height:90dvh;padding:0 16px max(32px,env(safe-area-inset-bottom));width:min(100%,520px)}
+.native .popup:before{content:'';display:block;width:40px;height:4px;border-radius:8px;background:#e3e6ea;margin:16px auto}
+.native .close{display:none}.native .hero{border-radius:12px}.native .copy{padding:16px 0 0}.native .badge{color:#8a5a00;border-radius:6px}.native .headline{font:700 26px/36px Anuphan,system-ui}.native .copy p{font-size:15px;line-height:24px}.native .actions>*{flex:1;min-height:48px;border-radius:10px}.native .actions>*:first-child{background:#f0f2f5}
+@media(max-width:540px){.copy{padding:20px}.headline{font-size:22px}.copy p{font-size:15px}.actions{margin-top:20px}.close{right:3px;top:1px;background:transparent;box-shadow:none}}
+
+.heading{display:flex;align-items:center;gap:12px;margin:0 0 20px}.heading a{padding:0}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px, .88fr);align-items:start;gap:24px}
+form,.preview{min-width:0}.block{padding:24px;display:grid;gap:18px}.block+.block{border-top:1px solid var(--border)}.field{display:grid;min-width:0;gap:6px;align-content:start}.label,.field>label:not(.date){font-size:15px;font-weight:600}.label small{font-weight:400}.field small,.block small{font-size:13px}.field .row{gap:4px}
+input:not([type=checkbox],[type=radio],[type=file],[type=date]),textarea,.date{width:100%;min-width:0;min-height:44px;border:1px solid var(--input);border-radius:8px;padding:9px 12px;background:var(--card);line-height:24px}
+textarea{display:block;resize:vertical;min-height:88px}
+.counter{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}[aria-invalid=true]{border-color:var(--red)!important}#error,#fileError{color:var(--red);font-size:14px;font-weight:500}
+.upload{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.upload figure{overflow:hidden;width:128px;border-radius:8px}.upload img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}#remove{padding:0;color:var(--muted)}
+.choice{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;white-space:nowrap;cursor:pointer;font-weight:500}.choices{gap:4px 24px}.choice input{width:19px;height:19px;accent-color:var(--ink);margin:0;cursor:pointer}.option{width:132px;border:1px solid var(--input);padding:8px 12px;border-radius:8px}.option:has(:checked){background:var(--accent);border-color:var(--ink)}.option input{margin-left:auto}.platforms{margin-top:10px}.note{display:flex;align-items:flex-start;gap:8px;background:var(--accent);padding:12px;border-radius:8px;font-size:14px}.note svg{margin-top:2px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.pair>.field{display:grid;grid-template-rows:subgrid;grid-row:span 3;gap:6px}.date{position:relative;display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:14px;white-space:nowrap}.date input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.dates{margin-top:12px;padding-top:20px;border-top:1px solid var(--border)}.buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.buttons>div{display:grid;align-content:start;justify-items:stretch;gap:6px;text-align:center}.buttons button{font-size:15px}.buttons small{text-wrap:balance}
+.preview{position:sticky;top:16px;overflow:hidden}.toolbar{padding:12px 20px}.toggle{background:var(--soft);padding:3px;border-radius:10px;gap:3px}.toggle [aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px #142e4324}.toggle button{gap:6px;padding:6px 14px}
+.stage{display:flex;justify-content:center;background:#a2acb3;padding:36px 24px;min-height:480px;align-items:center}.stage.native{padding:56px 12px 0;align-items:flex-end;background:#8d9fae}.stage.native .popup{max-width:390px}.stage .btn{pointer-events:none}.stage .popup{max-height:none}.stage .hero[hidden]+.copy{padding-top:28px}.stage .headline:empty{display:none}
+@media(max-width:1020px){.workspace{grid-template-columns:1fr;max-width:720px;margin:auto}.preview{position:static}.heading{max-width:720px;margin-inline:auto}}
+@media(max-width:600px){.heading{margin-bottom:16px}.block{padding:16px}.workspace{gap:16px}.upload{gap:8px}.upload figure{width:100px}.choices{gap:4px 12px}.pair:not(.dates){grid-template-columns:1fr}.pair{gap:12px}.pair>.field{grid-template-rows:auto;grid-row:auto}.date{padding:8px;font-size:14px}input,textarea{font-size:16px}.buttons small{font-size:12px}.toolbar{padding:12px;gap:6px}.toolbar h2{font-size:16px}.toggle button{padding-inline:10px}.stage{padding:20px 12px;min-height:0}.stage.native{padding:32px 0 0}.stage .copy{padding:16px}.stage .headline{font-size:21px}.stage.native .copy{padding-inline:0}.stage.native .headline{font-size:23px}.stage .actions{gap:8px}.stage .actions>*{font-size:14px;padding-inline:12px}.stage .close{min-width:44px;padding:0}.option{width:auto;flex:1}.block .choices{font-size:14px}.field small{font-size:12px}}
+
+</style></head><body><header class="console row"><strong>Samnuan Superadmin</strong><span>admin@example.com</span><button><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m-1-9h12m-5-5 5 5-5 5"/></svg>ออกจากระบบ</button></header>
+<main><nav class="tabs"><button class="tab" aria-pressed="false">สำนักงาน</button><button class="tab" aria-pressed="false">Feedback</button><a class="tab" aria-current="page" href="superadmin-list.html">ประกาศ</a></nav>
+<div class="heading"><a class="outline" aria-label="กลับไปหน้าประกาศ" href="superadmin-list.html"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a><h1>เขียนประกาศ</h1></div>
+<div class="workspace"><form class="card" onsubmit="return false">
+<section class="block">
+<div class="field"><label for="image">รูปภาพ <small>(ไม่บังคับ)</small></label>
+<div class="upload"><figure id="thumb"><svg role="img" aria-label="จากตาราง Excel สู่รายการคดี" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotsupload" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="liftupload" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#e7f1ee" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotsupload)" rx="0"/>
+
+<g transform="rotate(-5 174 180)">
+<g filter="url(#liftupload)"><rect x="66" y="75" width="206" height="210" fill="#fff" rx="13"/></g>
+<rect x="66" y="75" width="206" height="47" fill="#187452" rx="13"/><rect x="66" y="104" width="206" height="18" fill="#187452" rx="0"/>
+<text x="90" y="107" font-family="Arial,sans-serif" font-weight="bold" font-size="23" fill="white">Excel</text>
+<circle cx="225" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="238" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="251" cy="99" r="3.2" fill="#bfe0d1"/>
+<rect x="81" y="136" width="176" height="28" fill="#bfe0d1" rx="3"/>
+<rect x="81" y="164" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="190" width="176" height="25" fill="#fff" rx="0"/><rect x="81" y="216" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="242" width="176" height="25" fill="#fff" rx="0"/>
+<path d="M81 164H257M81 190H257M81 216H257M81 242H257M81 268H257M120 136V268M204 136V268" stroke="#c4d9d1" fill="none" stroke-width="2"/>
+<rect x="120" y="190" width="84" height="26" fill="#e7f4ee" rx="0"/><path d="M120 190H204V216H120Z" fill="none" stroke="#187452" stroke-width="3"/><rect x="200" y="212" width="9" height="9" fill="#187452" rx="0"/>
+</g>
+<g filter="url(#liftupload)"><circle cx="319" cy="180" r="30" fill="#142e43"/></g>
+<path d="M305 180h28l-12-12m12 12-12 12" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+<g transform="translate(370 71)">
+<g filter="url(#liftupload)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="72" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="50" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 148)">
+<g filter="url(#liftupload)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="57" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="70" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 225)">
+<g filter="url(#liftupload)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="70" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="42" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg></figure>
+<input type="file" id="image" accept="image/png,image/jpeg,image/webp" hidden aria-describedby="fileHint"><button type="button" class="outline" id="choose"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v5h18v-5M12 16V3M6 9l6-6 6 6"/></svg><span>เปลี่ยนรูป</span></button><button type="button" aria-label="ลบรูปภาพ" id="remove"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button></div>
+<small id="fileHint">PNG, JPG หรือ WebP ไม่เกิน 2 MB</small><p role="alert" hidden id="fileError">PNG, JPG หรือ WebP ไม่เกิน 2 MB</p></div>
+<div class="field"><div class="row spread"><label class="label" for="name">ชื่อประกาศ</label><span class="counter" id="nameCount"></span></div>
+<input id="name" maxlength="60" aria-describedby="nameHint nameCount error" value="นำเข้าคดีจาก Excel ได้แล้ว">
+<small id="nameHint">บอกว่าทำอะไรได้ ไม่เกิน 60 ตัวอักษร</small><p role="alert" id="error" hidden>กรอกชื่อประกาศก่อนเผยแพร่</p></div>
+<div class="field"><div class="row spread"><label class="label" for="body">รายละเอียด</label><span class="counter" id="bodyCount"></span></div>
+<textarea id="body" rows="2" maxlength="160" aria-describedby="bodyHint bodyCount">อัปโหลดไฟล์รายชื่อคดีที่มีอยู่ ตรวจข้อมูลก่อนบันทึก ไม่ต้องกรอกทีละคดี</textarea>
+<small id="bodyHint">บอกประโยชน์ 1–2 บรรทัด ไม่เกิน 160 ตัวอักษร</small></div>
+</section>
+<section class="block"><div role="group" aria-labelledby="channels"><h2 id="channels">แสดงที่ไหน</h2>
+<div class="row platforms"><label class="option choice"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M12 17v4M8 21h8"/></svg>เว็บ<input id="web" type="checkbox" checked></label><label class="option choice"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M12 18h.01"/></svg>มือถือ<input id="phone" type="checkbox" checked></label></div></div>
+<div class="field" id="webPathField"><label for="webPath">หน้าที่เปิดบนเว็บ</label><input id="webPath" placeholder="/cases/import" aria-describedby="webPathHint"><small id="webPathHint">เปิดเมื่อกด “ลองใช้เลย” บนเว็บ</small></div>
+<div class="pair" id="mobileFields"><div class="field" id="mobilePathField"><label for="mobilePath">หน้าที่เปิดบนมือถือ</label><input id="mobilePath" placeholder="/team-week" aria-describedby="mobilePathHint"><small id="mobilePathHint">เปิดเมื่อกด “ลองใช้เลย” บนมือถือ</small></div><div class="field" id="versionField"><label for="version">แอปรุ่นขั้นต่ำ</label><input id="version" placeholder="" aria-describedby="versionHint"><small id="versionHint">แอปที่เก่ากว่านี้จะไม่เห็นประกาศ</small></div></div>
+<div class="note" id="note"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 .01 0M12 11v5M12 7h.01"/></svg><span>อย่าใส่ราคาหรือชวนต่ออายุในประกาศบนมือถือ เพราะผิดกฎ App Store</span></div>
+</section>
+<section class="block"><div role="group" aria-labelledby="audience" aria-describedby="audienceHint">
+<h2 id="audience">ใครเห็นบ้าง</h2>
+<div class="choices row"><label class="choice"><input type="radio" name="group" id="all" checked>ทุกคนในสำนักงาน</label><label class="choice"><input type="radio" name="group" id="some">เลือกตำแหน่ง</label></div>
+<div class="choices row" id="roles" hidden><label class="choice"><input type="checkbox" value="เจ้าของสำนักงาน">เจ้าของสำนักงาน</label><label class="choice"><input type="checkbox" value="ทนายอาวุโส">ทนายอาวุโส</label><label class="choice"><input type="checkbox" value="ผู้จัดการสำนักงาน">ผู้จัดการสำนักงาน</label><label class="choice"><input type="checkbox" value="ทนายความ">ทนายความ</label><label class="choice"><input type="checkbox" value="ผู้ช่วย">ผู้ช่วย</label></div>
+<small id="audienceHint">ผู้รับงานภายนอกจะไม่เห็นประกาศ</small></div>
+<div class="dates pair"><div class="field"><label for="start">วันเริ่ม</label><div class="date"><span aria-hidden="true"></span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg><input type="date" id="start" aria-describedby="startHint"></div><small id="startHint">เริ่มแสดงประกาศ</small></div><div class="field"><label for="end">วันสิ้นสุด</label><div class="date"><span aria-hidden="true"></span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg><input type="date" id="end" aria-describedby="endHint"></div><small id="endHint">วันสุดท้ายที่แสดง</small></div></div>
+</section>
+<section class="block"><div class="buttons"><div><button type="button" class="outline" aria-describedby="saveHint"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h12l5 5v13H3V3zM7 3v6h9V3M8 21v-8h8v8"/></svg>บันทึกร่าง</button><small id="saveHint">เก็บไว้ก่อน ผู้ใช้ยังไม่เห็น</small></div>
+<div><button type="button" class="primary" id="publish" aria-describedby="publishHint"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 2 10l8 4 4 8zM10 14 22 2"/></svg>เผยแพร่</button><small id="publishHint">ขึ้นให้ผู้ใช้เห็นตามวันเริ่ม</small></div></div></section>
+</form>
+<aside class="preview card"><div class="toolbar row spread"><h2>ตัวอย่างประกาศ</h2><div class="toggle row" role="group" aria-label="ตัวอย่างประกาศ"><button id="desk" aria-pressed="true"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M12 17v4M8 21h8"/></svg>เว็บ</button><button id="hand" aria-pressed="false"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M12 18h.01"/></svg>มือถือ</button></div></div>
+<div class="stage" inert><section class="popup" ><span class="btn close" aria-label="ปิดประกาศ"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18L18 6"/></svg></span>
+<figure class="hero"><svg role="img" aria-label="จากตาราง Excel สู่รายการคดี" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotshero" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="lifthero" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#e7f1ee" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotshero)" rx="0"/>
+
+<g transform="rotate(-5 174 180)">
+<g filter="url(#lifthero)"><rect x="66" y="75" width="206" height="210" fill="#fff" rx="13"/></g>
+<rect x="66" y="75" width="206" height="47" fill="#187452" rx="13"/><rect x="66" y="104" width="206" height="18" fill="#187452" rx="0"/>
+<text x="90" y="107" font-family="Arial,sans-serif" font-weight="bold" font-size="23" fill="white">Excel</text>
+<circle cx="225" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="238" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="251" cy="99" r="3.2" fill="#bfe0d1"/>
+<rect x="81" y="136" width="176" height="28" fill="#bfe0d1" rx="3"/>
+<rect x="81" y="164" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="190" width="176" height="25" fill="#fff" rx="0"/><rect x="81" y="216" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="242" width="176" height="25" fill="#fff" rx="0"/>
+<path d="M81 164H257M81 190H257M81 216H257M81 242H257M81 268H257M120 136V268M204 136V268" stroke="#c4d9d1" fill="none" stroke-width="2"/>
+<rect x="120" y="190" width="84" height="26" fill="#e7f4ee" rx="0"/><path d="M120 190H204V216H120Z" fill="none" stroke="#187452" stroke-width="3"/><rect x="200" y="212" width="9" height="9" fill="#187452" rx="0"/>
+</g>
+<g filter="url(#lifthero)"><circle cx="319" cy="180" r="30" fill="#142e43"/></g>
+<path d="M305 180h28l-12-12m12 12-12 12" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+<g transform="translate(370 71)">
+<g filter="url(#lifthero)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="72" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="50" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 148)">
+<g filter="url(#lifthero)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="57" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="70" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 225)">
+<g filter="url(#lifthero)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="70" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="42" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg></figure>
+<div class="copy"><span class="badge">ใหม่</span><h2 class="headline" id="title">นำเข้าคดีจาก Excel ได้แล้ว</h2><p id="description"><span style="display:inline-block">อัปโหลดไฟล์รายชื่อคดีที่มีอยู่</span> <span style="display:inline-block">ตรวจข้อมูลก่อนบันทึก</span> <span style="display:inline-block">ไม่ต้องกรอกทีละคดี</span></p>
+<div class="row actions"><span class="btn quiet">ปิด</span><span class="btn primary">ลองใช้เลย <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span></div></div></section></div></aside></div></main>
+<template id="week"><svg role="img" aria-label="ตารางภาระงานทีมรายวัน" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotsweek" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="liftweek" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#eaf0f6" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotsweek)" rx="0"/>
+
+<g filter="url(#liftweek)"><rect x="56" y="38" width="528" height="284" fill="#fff" rx="20"/></g>
+<rect x="81" y="63" width="89" height="8" fill="#142e43" rx="4"/><rect x="81" y="79" width="65" height="6" fill="#c9d7e5" rx="3"/>
+<text x="225" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">จ</text><text x="277" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">อ</text><text x="329" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">พ</text><text x="381" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">พฤ</text><text x="433" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">ศ</text><text x="485" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">ส</text><text x="537" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">อา</text>
+<rect x="80" y="102" width="480" height="2" fill="#eef0f3" rx="0"/>
+<g transform="translate(0 0)">
+<circle cx="102" cy="142" r="23" fill="#eaf0f6"/>
+<g fill="#142e43"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="40" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g><g transform="translate(0 64)">
+<circle cx="102" cy="142" r="23" fill="#fff1d1"/>
+<g fill="#8a5a00"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="48" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g><g transform="translate(0 128)">
+<circle cx="102" cy="142" r="23" fill="#e7f4ee"/>
+<g fill="#0e6e4f"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="36" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g>
+</svg></template>
+<script>
+const get=id=>document.getElementById(id),q=selector=>document.querySelector(selector)
+const params=new URLSearchParams(location.search),data=[[0,1,1,"ทุกคนในสำนักงาน","26 ธ.ค. 2569","25 ม.ค. 2570","ร่าง","draft"],[1,0,1,"ผู้จัดการสำนักงาน","1 ม.ค. 2570","31 ม.ค. 2570","ตั้งเวลาไว้","future"],[0,1,0,"ทนายความ","10 ธ.ค. 2569","9 ม.ค. 2570","กำลังแสดง","live"],[1,1,1,"เจ้าของสำนักงาน","1 พ.ย. 2569","1 ธ.ค. 2569","จบแล้ว","past"]],stories=[["นำเข้าคดีจาก Excel ได้แล้ว","อัปโหลดไฟล์รายชื่อคดีที่มีอยู่ ตรวจข้อมูลก่อนบันทึก ไม่ต้องกรอกทีละคดี"],["ดูภาระงานทีม 7 วัน","เห็นว่าสัปดาห์นี้ใครงานแน่น ใครพอรับงานเพิ่มได้ ก่อนแบ่งงานให้ทีม"]]
+const row=data[params.get('row')]||data[0],which=row[0],fresh=params.has('new')
+const hero=q('.hero'),thumb=get('thumb'),nameField=get('name'),bodyField=get('body')
+if(params.has('row'))q('h1').textContent='แก้ไขประกาศ'
+function mobile(on){
+ q('.stage').classList.toggle('native',on)
+ get('desk').setAttribute('aria-pressed',String(!on))
+ get('hand').setAttribute('aria-pressed',String(on))
+}
+get('desk').onclick=()=>mobile(false)
+get('hand').onclick=()=>mobile(true)
+mobile(!row[1])
+get('web').checked=!!row[1]
+get('phone').checked=!!row[2]
+if(!fresh)get(which?'mobilePath':'webPath').value=which?'/team-week':'/cases/import'
+if(which){
+ hero.innerHTML=get('week').innerHTML
+ thumb.innerHTML=get('week').innerHTML.replaceAll('week','smallWeek')
+}
+for(const box of get('roles').querySelectorAll('input')){
+ if(box.value===row[3])box.checked=get('some').checked=true
+}
+function settings(){
+ get('webPathField').hidden=!get('web').checked
+ get('mobileFields').hidden=get('note').hidden=!get('phone').checked
+ get('roles').hidden=!get('some').checked
+}
+q('form').onchange=settings
+settings()
+function invalid(b){
+ get('error').hidden=!b
+ nameField.setAttribute('aria-invalid',String(b))
+}
+function update(){
+ get('title').textContent=nameField.value
+ if(bodyField.value===stories[which][1])get('description').innerHTML=which?'<span style="display:inline-block">เห็นว่าสัปดาห์นี้ใครงานแน่น</span> <span style="display:inline-block">ใครพอรับงานเพิ่มได้</span> <span style="display:inline-block">ก่อนแบ่งงานให้ทีม</span>':'<span style="display:inline-block">อัปโหลดไฟล์รายชื่อคดีที่มีอยู่</span> <span style="display:inline-block">ตรวจข้อมูลก่อนบันทึก</span> <span style="display:inline-block">ไม่ต้องกรอกทีละคดี</span>'
+ else get('description').textContent=bodyField.value
+ for(const input of [nameField,bodyField])get(input.id+'Count').textContent=input.value.length+' / '+input.maxLength
+ if(nameField.value.trim())invalid(false)
+}
+nameField.value=fresh||params.get('state')==='error'?'':stories[which][0]
+bodyField.value=fresh?'':stories[which][1]
+invalid(params.get('state')==='error')
+nameField.oninput=bodyField.oninput=update
+update()
+get('publish').onclick=()=>{if(!nameField.value.trim()){invalid(true);nameField.focus()}}
+function picture(show){
+ hero.hidden=thumb.hidden=get('remove').hidden=!show
+ get('choose').querySelector('span').textContent=show?'เปลี่ยนรูป':'เลือกรูป'
+ get('fileError').hidden=true
+}
+picture(!fresh)
+get('choose').onclick=()=>get('image').click()
+get('remove').onclick=()=>{picture(false);get('image').value=''}
+get('image').onchange=event=>{
+ const file=event.target.files[0]
+ if(!file)return
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2097152){get('fileError').hidden=false;return}
+ const reader=new FileReader()
+ reader.onload=()=>{
+  for(const frame of [hero,thumb]){
+   const img=new Image()
+   img.src=reader.result
+   img.alt='รูปภาพ'
+   frame.replaceChildren(img)
+  }
+  picture(true)
+ }
+ reader.readAsDataURL(file)
+}
+const months='ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ')
+for(const [key,idx] of [['start',4],['end',5]]){
+ const field=get(key),[d,m,y]=row[idx].split(' ')
+ field.value=[y-543,String(months.indexOf(m)+1).padStart(2,'0'),d.padStart(2,'0')].join('-')
+ field.onclick=()=>{try{field.showPicker()}catch{}}
+ field.oninput=()=>{const [yy,mm,dd]=field.value.split('-').map(Number);field.previousElementSibling.previousElementSibling.textContent=yy?[dd,months[mm-1],yy+543].join(' '):'เลือกวัน'}
+ field.oninput()
+}
+</script></body></html>

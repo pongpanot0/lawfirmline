@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="th"><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;700&family=Noto+Sans+Thai:wght@400;500;600&family=Trirong:wght@600&display=swap"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ประกาศฟีเจอร์ใหม่ · Samnuan</title><style>
+:root{--paper:#f7f4ed;--card:#fffdfa;--ink:#142e43;--muted:#52616b;--border:#dedfdb;--input:#a5afb3;--accent:#e8eff1;--soft:#edeae3;--good:#227052;--red:#a83232;--shadow:0 4px 16px rgb(20 46 67 / .06);--display:Trirong,"Noto Sans Thai",serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Noto Sans Thai",system-ui,sans-serif}h1,h2,h3,p,figure{margin:0}h1,.headline{font:600 30px/1.45 var(--display);overflow-wrap:anywhere}h2{font-size:18px;font-weight:600}p,small{color:var(--muted)}small{font-size:13px}svg{flex:none;display:block}a,button,input,textarea{color:inherit;font:inherit}button,a,.btn,.badge,.chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}button,a,.btn{cursor:pointer;border:0;min-height:44px;min-width:44px;padding:8px 16px;background:none;border-radius:8px;font-weight:600;font-size:14px;transition:background-color .13s}button:hover,a:hover,.btn:hover{background:var(--accent)}:focus-visible,.date:focus-within{outline:3px solid #2f5677;outline-offset:3px}button:active,a:active,.btn:active{opacity:.8}.primary{color:var(--card);background:var(--ink)}.primary:hover{background:#243c50}.outline{border:1px solid var(--input);background:var(--card)}.card{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.spread{justify-content:space-between}.badge{padding:3px 9px;font-size:13px;font-weight:600;border-radius:4px;background:var(--accent);gap:6px}.chip{font-size:14px;gap:5px}
+[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.console{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}.console strong{font-size:16px}.console span{font-size:14px;color:var(--muted)}.console button{margin-left:auto;font-weight:500;padding-inline:12px}
+main{max-width:1280px;margin:auto;padding:24px 16px 48px}.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:24px}.tabs>*{flex:1;border-radius:0;border-bottom:2px solid transparent;font-size:16px;padding:16px 4px;color:var(--muted)}.tabs [aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+@media(max-width:640px){.console{display:grid;grid-template-columns:1fr auto;gap:0 4px}.console span{grid-row:2;font-size:12px}.console button{grid-row:1/3;grid-column:2;padding-inline:4px}.tabs>*{font-size:14px;padding-block:12px}main{padding-top:12px}h1{font-size:25px}.tabs{margin-bottom:20px}}
+
+.intro{margin-bottom:24px;gap:16px}.intro p{margin-top:4px}.create{display:grid;justify-items:end;gap:6px}.records{overflow:hidden}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:18px 14px;text-align:left}th{font-weight:500;background:var(--soft);padding-block:14px;color:var(--muted);white-space:nowrap}td{border-top:1px solid var(--border)}th:first-child,td:first-child{padding-left:20px}td:last-child{padding-right:20px;text-align:right}
+.subject{display:flex;align-items:center;gap:16px;font-size:16px}.subject figure{width:96px;flex:none;border-radius:7px;overflow:hidden}.subject strong{font-weight:600}
+.when{font-variant-numeric:tabular-nums}.when span{color:var(--muted)}.badge:before{content:'';border-radius:50%;background:currentColor;width:6px;height:6px}.live{background:rgb(34 112 82/.1);color:var(--good)}.future{background:rgb(115 82 12/.1);color:#73520c}.past{background:var(--soft);color:var(--muted)}.edit a{padding-inline:12px}
+.empty{text-align:center;padding:72px 16px}.empty>svg{box-sizing:content-box;background:var(--accent);padding:16px;border-radius:16px;margin:0 auto 16px}.empty p{margin-top:6px}
+@media(max-width:1170px){.when span{display:block;font-size:12px}.subject figure{width:76px}.subject{gap:10px}td,th{padding-inline:8px}.channels .row{flex-direction:column;align-items:start;gap:4px}}
+@media(max-width:960px){.records{box-shadow:none;background:none;border:0;border-radius:0;overflow:visible}table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr auto;gap:8px 4px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:12px;margin-bottom:12px;padding:16px 16px 12px;align-items:center}td,td:first-child,td:last-child{padding:0;border:0}td:first-child,.when{grid-column:1/-1}.channels .row{flex-direction:row;gap:12px}.channels{grid-column:1/-1}.who{grid-column:1/-1}.who:before{content:"ใครเห็นบ้าง";margin-right:10px;color:var(--muted)}.when{color:var(--muted);border-bottom:1px solid var(--border);padding-bottom:12px}.when span{display:inline;font-size:inherit}.subject{gap:12px}.subject figure{width:80px}.edit a{min-width:92px}.create{justify-items:start}.intro{margin-bottom:18px}}
+
+</style></head><body><header class="console row"><strong>Samnuan Superadmin</strong><span>admin@example.com</span><button><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m-1-9h12m-5-5 5 5-5 5"/></svg>ออกจากระบบ</button></header>
+<main><nav class="tabs"><button class="tab" aria-pressed="false">สำนักงาน</button><button class="tab" aria-pressed="false">Feedback</button><a class="tab" aria-current="page" href="superadmin-list.html">ประกาศ</a></nav><section class="row spread intro"><div><h1>ประกาศฟีเจอร์ใหม่</h1><p>เขียนครั้งเดียว ขึ้นได้ทั้งเว็บและมือถือ</p></div><div class="create"><a href="superadmin-editor.html?new" class="primary"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg>เขียนประกาศ</a><small>สร้างป๊อปอัปบอกผู้ใช้ว่ามีอะไรใหม่</small></div></section>
+<section class="records card"><table><thead><tr><th>ชื่อประกาศ</th><th>แสดงที่ไหน</th><th>ใครเห็นบ้าง</th><th>ช่วงที่แสดง</th><th>สถานะ</th><th aria-label="แก้ไข"></th></tr></thead><tbody><tr>
+<td><div class="subject"><figure><svg role="img" aria-label="จากตาราง Excel สู่รายการคดี" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotsthumb0" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="liftthumb0" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#e7f1ee" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotsthumb0)" rx="0"/>
+
+<g transform="rotate(-5 174 180)">
+<g filter="url(#liftthumb0)"><rect x="66" y="75" width="206" height="210" fill="#fff" rx="13"/></g>
+<rect x="66" y="75" width="206" height="47" fill="#187452" rx="13"/><rect x="66" y="104" width="206" height="18" fill="#187452" rx="0"/>
+<text x="90" y="107" font-family="Arial,sans-serif" font-weight="bold" font-size="23" fill="white">Excel</text>
+<circle cx="225" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="238" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="251" cy="99" r="3.2" fill="#bfe0d1"/>
+<rect x="81" y="136" width="176" height="28" fill="#bfe0d1" rx="3"/>
+<rect x="81" y="164" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="190" width="176" height="25" fill="#fff" rx="0"/><rect x="81" y="216" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="242" width="176" height="25" fill="#fff" rx="0"/>
+<path d="M81 164H257M81 190H257M81 216H257M81 242H257M81 268H257M120 136V268M204 136V268" stroke="#c4d9d1" fill="none" stroke-width="2"/>
+<rect x="120" y="190" width="84" height="26" fill="#e7f4ee" rx="0"/><path d="M120 190H204V216H120Z" fill="none" stroke="#187452" stroke-width="3"/><rect x="200" y="212" width="9" height="9" fill="#187452" rx="0"/>
+</g>
+<g filter="url(#liftthumb0)"><circle cx="319" cy="180" r="30" fill="#142e43"/></g>
+<path d="M305 180h28l-12-12m12 12-12 12" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+<g transform="translate(370 71)">
+<g filter="url(#liftthumb0)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="72" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="50" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 148)">
+<g filter="url(#liftthumb0)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="57" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="70" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 225)">
+<g filter="url(#liftthumb0)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="70" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="42" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg></figure><strong>นำเข้าคดีจาก Excel ได้แล้ว</strong></div></td>
+<td class="channels"><div class="row"><span class="chip"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M12 17v4M8 21h8"/></svg>เว็บ</span><span class="chip"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M12 18h.01"/></svg>มือถือ</span></div></td>
+<td class="who">ทุกคนในสำนักงาน</td><td class="when">26 ธ.ค. 2569 <span>ถึง</span> 25 ม.ค. 2570</td>
+<td class="status"><span class="badge draft">ร่าง</span></td>
+<td class="edit"><a class="outline" href="superadmin-editor.html?row=0" aria-label="แก้ไข นำเข้าคดีจาก Excel ได้แล้ว ร่าง"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>แก้ไข</a></td></tr><tr>
+<td><div class="subject"><figure><svg role="img" aria-label="ตารางภาระงานทีมรายวัน" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotsthumb1" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="liftthumb1" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#eaf0f6" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotsthumb1)" rx="0"/>
+
+<g filter="url(#liftthumb1)"><rect x="56" y="38" width="528" height="284" fill="#fff" rx="20"/></g>
+<rect x="81" y="63" width="89" height="8" fill="#142e43" rx="4"/><rect x="81" y="79" width="65" height="6" fill="#c9d7e5" rx="3"/>
+<text x="225" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">จ</text><text x="277" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">อ</text><text x="329" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">พ</text><text x="381" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">พฤ</text><text x="433" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">ศ</text><text x="485" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">ส</text><text x="537" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">อา</text>
+<rect x="80" y="102" width="480" height="2" fill="#eef0f3" rx="0"/>
+<g transform="translate(0 0)">
+<circle cx="102" cy="142" r="23" fill="#eaf0f6"/>
+<g fill="#142e43"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="40" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g><g transform="translate(0 64)">
+<circle cx="102" cy="142" r="23" fill="#fff1d1"/>
+<g fill="#8a5a00"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="48" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g><g transform="translate(0 128)">
+<circle cx="102" cy="142" r="23" fill="#e7f4ee"/>
+<g fill="#0e6e4f"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="36" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g>
+</svg></figure><strong>ดูภาระงานทีม 7 วัน</strong></div></td>
+<td class="channels"><div class="row"><span class="chip"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M12 18h.01"/></svg>มือถือ</span></div></td>
+<td class="who">ผู้จัดการสำนักงาน</td><td class="when">1 ม.ค. 2570 <span>ถึง</span> 31 ม.ค. 2570</td>
+<td class="status"><span class="badge future">ตั้งเวลาไว้</span></td>
+<td class="edit"><a class="outline" href="superadmin-editor.html?row=1" aria-label="แก้ไข ดูภาระงานทีม 7 วัน ตั้งเวลาไว้"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>แก้ไข</a></td></tr><tr>
+<td><div class="subject"><figure><svg role="img" aria-label="จากตาราง Excel สู่รายการคดี" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotsthumb2" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="liftthumb2" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#e7f1ee" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotsthumb2)" rx="0"/>
+
+<g transform="rotate(-5 174 180)">
+<g filter="url(#liftthumb2)"><rect x="66" y="75" width="206" height="210" fill="#fff" rx="13"/></g>
+<rect x="66" y="75" width="206" height="47" fill="#187452" rx="13"/><rect x="66" y="104" width="206" height="18" fill="#187452" rx="0"/>
+<text x="90" y="107" font-family="Arial,sans-serif" font-weight="bold" font-size="23" fill="white">Excel</text>
+<circle cx="225" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="238" cy="99" r="3.2" fill="#bfe0d1"/><circle cx="251" cy="99" r="3.2" fill="#bfe0d1"/>
+<rect x="81" y="136" width="176" height="28" fill="#bfe0d1" rx="3"/>
+<rect x="81" y="164" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="190" width="176" height="25" fill="#fff" rx="0"/><rect x="81" y="216" width="176" height="25" fill="#f0f6f3" rx="0"/><rect x="81" y="242" width="176" height="25" fill="#fff" rx="0"/>
+<path d="M81 164H257M81 190H257M81 216H257M81 242H257M81 268H257M120 136V268M204 136V268" stroke="#c4d9d1" fill="none" stroke-width="2"/>
+<rect x="120" y="190" width="84" height="26" fill="#e7f4ee" rx="0"/><path d="M120 190H204V216H120Z" fill="none" stroke="#187452" stroke-width="3"/><rect x="200" y="212" width="9" height="9" fill="#187452" rx="0"/>
+</g>
+<g filter="url(#liftthumb2)"><circle cx="319" cy="180" r="30" fill="#142e43"/></g>
+<path d="M305 180h28l-12-12m12 12-12 12" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+<g transform="translate(370 71)">
+<g filter="url(#liftthumb2)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="72" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="50" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 148)">
+<g filter="url(#liftthumb2)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="57" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="70" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g><g transform="translate(370 225)">
+<g filter="url(#liftthumb2)"><rect x="0" y="0" width="207" height="64" fill="#fff" rx="11"/></g>
+<path d="M16 20q0-4 4-4h13l6 6h15q4 0 4 4v19H16Z" fill="#2f5677"/>
+<path d="M16 45l5-18h41l-5 18q-1 3-4 3H19q-4 0-3-3" fill="#142e43"/>
+<rect x="76" y="21" width="70" height="8" fill="#142e43" rx="4"/><rect x="76" y="37" width="42" height="6" fill="#b1bec9" rx="3"/>
+<circle cx="177" cy="32" r="15" fill="#e7f4ee"/><path d="M170 32l5 5 9-10" stroke="#187452" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+</svg></figure><strong>นำเข้าคดีจาก Excel ได้แล้ว</strong></div></td>
+<td class="channels"><div class="row"><span class="chip"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M12 17v4M8 21h8"/></svg>เว็บ</span></div></td>
+<td class="who">ทนายความ</td><td class="when">10 ธ.ค. 2569 <span>ถึง</span> 9 ม.ค. 2570</td>
+<td class="status"><span class="badge live">กำลังแสดง</span></td>
+<td class="edit"><a class="outline" href="superadmin-editor.html?row=2" aria-label="แก้ไข นำเข้าคดีจาก Excel ได้แล้ว กำลังแสดง"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>แก้ไข</a></td></tr><tr>
+<td><div class="subject"><figure><svg role="img" aria-label="ตารางภาระงานทีมรายวัน" viewBox="0 0 640 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="dotsthumb3" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.5" fill="#142e43" opacity=".1"/></pattern><filter id="liftthumb3" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#142e43" flood-opacity=".14"/></filter></defs>
+<rect x="0" y="0" width="640" height="360" fill="#eaf0f6" rx="0"/><rect x="0" y="0" width="640" height="360" fill="url(#dotsthumb3)" rx="0"/>
+
+<g filter="url(#liftthumb3)"><rect x="56" y="38" width="528" height="284" fill="#fff" rx="20"/></g>
+<rect x="81" y="63" width="89" height="8" fill="#142e43" rx="4"/><rect x="81" y="79" width="65" height="6" fill="#c9d7e5" rx="3"/>
+<text x="225" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">จ</text><text x="277" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">อ</text><text x="329" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">พ</text><text x="381" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">พฤ</text><text x="433" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">ศ</text><text x="485" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">ส</text><text x="537" y="84" text-anchor="middle" style="font:600 25px 'Noto Sans Thai',system-ui" fill="#142e43">อา</text>
+<rect x="80" y="102" width="480" height="2" fill="#eef0f3" rx="0"/>
+<g transform="translate(0 0)">
+<circle cx="102" cy="142" r="23" fill="#eaf0f6"/>
+<g fill="#142e43"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="40" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g><g transform="translate(0 64)">
+<circle cx="102" cy="142" r="23" fill="#fff1d1"/>
+<g fill="#8a5a00"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="48" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g><g transform="translate(0 128)">
+<circle cx="102" cy="142" r="23" fill="#e7f4ee"/>
+<g fill="#0e6e4f"><circle cx="102" cy="135" r="7"/><path d="M89 155a13 11 0 0 1 26 0Z"/></g>
+<rect x="135" y="138" width="36" height="8" fill="#c9d7e5" rx="4"/>
+<rect x="203" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="255" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="307" y="120" width="44" height="44" fill="#c9d7e5" rx="9"/><rect x="359" y="120" width="44" height="44" fill="#f5a524" rx="9"/><rect x="411" y="120" width="44" height="44" fill="#2f5677" rx="9"/><rect x="463" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/><rect x="515" y="120" width="44" height="44" fill="#f0f2f5" rx="9"/>
+</g>
+</svg></figure><strong>ดูภาระงานทีม 7 วัน</strong></div></td>
+<td class="channels"><div class="row"><span class="chip"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2M12 17v4M8 21h8"/></svg>เว็บ</span><span class="chip"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M12 18h.01"/></svg>มือถือ</span></div></td>
+<td class="who">เจ้าของสำนักงาน</td><td class="when">1 พ.ย. 2569 <span>ถึง</span> 1 ธ.ค. 2569</td>
+<td class="status"><span class="badge past">จบแล้ว</span></td>
+<td class="edit"><a class="outline" href="superadmin-editor.html?row=3" aria-label="แก้ไข ดูภาระงานทีม 7 วัน จบแล้ว"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></svg>แก้ไข</a></td></tr></tbody></table></section>
+<section class="empty card" hidden><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h5l12-5v14L8 14H3zM7 14l2 6h3l-2-5M8 9v5"/></svg><h2>ยังไม่มีประกาศ</h2><p>เขียนประกาศแรกเมื่อมีฟีเจอร์พร้อมให้ลองใช้</p></section></main>
+<script>if(new URLSearchParams(location.search).get('state')==='empty'){document.querySelector('.records').hidden=true;document.querySelector('.empty').hidden=false}</script></body></html>

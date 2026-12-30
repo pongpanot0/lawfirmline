@@ -15,6 +15,7 @@ import { useScreenTracking } from '@/lib/analytics';
 import { hasSeenWalkthrough } from '@/lib/walkthrough';
 import { api } from '@/api/client';
 import { invalidateNotifications, useUnreadNotifications } from '@/api/hooks';
+import { AnnouncementHost, type AnnouncementVisit } from '@/components/announcements/AnnouncementHost';
 import { PageFeedbackHost } from '@/components/feedback/PageFeedbackHost';
 import { LockGate } from '@/components/LockGate';
 import { Loading, Button } from '@/components/ui';
@@ -192,6 +193,8 @@ function useReadOnlyCreateGuard() {
 function AppStack() {
   const { scale } = useDisplayPreferences();
   const insets = useSafeAreaInsets();
+  // Survive LockGate replacing its children, but reset with SessionRoot's user/firm key.
+  const announcementVisit = useRef<AnnouncementVisit>({ lastFetchAt: null });
   useReadOnlyCreateGuard();
   useScreenTracking();
   return (
@@ -250,6 +253,7 @@ function AppStack() {
                 options={{ title: 'วันขึ้นศาล', headerShown: false, contentStyle: { backgroundColor: colors.bg } }}
               />
             </Stack>
+            <AnnouncementHost visit={announcementVisit} />
             <PageFeedbackHost />
           </LockGate>
   );

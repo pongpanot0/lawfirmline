@@ -9,6 +9,7 @@ import { JevDocumentReviewQueue } from '@/components/documents/JevDocumentReview
 import { PageGuide } from '@/components/guide/PageGuide';
 import { PageTour } from '@/components/onboarding/PageTour';
 import { PageFeedbackBar } from '@/components/feedback-app/PageFeedbackBar';
+import { AnnouncementPopup } from '@/components/announcements/AnnouncementPopup';
 import { AuthUser, FirmRole } from '@lawfirm/shared';
 
 interface AppShellProps {
@@ -83,6 +84,11 @@ export function AppShell({ user, onLogout, children }: AppShellProps) {
       )}
       <JevDocumentReviewQueue />
       <PageTour pathname={pathname} />
+      {/* The feedback bar decides once, on entering a page, before this popup's delay. If it is up the popup
+          stays away; if not, it cannot appear later in the same visit. */}
+      {user.firmRole !== FirmRole.EXTERNAL && (
+        <AnnouncementPopup pathname={pathname} feedbackVisible={feedbackVisible} />
+      )}
     </div>
   );
 }
